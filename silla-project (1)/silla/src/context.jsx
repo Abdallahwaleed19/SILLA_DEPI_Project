@@ -126,20 +126,13 @@ export function SillaProvider({ children }) {
 
   // Hybrid Search: Calls SILLA NLP hybrid retrieval engine if online, otherwise local fuzzy
   const search = async (q) => {
-    const text = norm(q).replace(/\b(one|two|three|four|five|six|seven|eight)\b/g, (w) => NUM[w]);
-    const sv = text.match(/(\d+)\s*(?:people|persons?|serving|servings|اشخاص|افراد)/) || text.match(/for\s*(\d+)/) || text.match(/ل\s*(\d+)/);
-    if (sv) setDefServ(Math.max(1, +sv[1]), false);
-    const bd = text.match(/(?:budget|under|ميزانيه)\D{0,12}(\d+)/) || text.match(/(\d+)\s*(?:egp|جنيه)/);
+    const bd = norm(q).match(/(?:budget|under|ميزانيه)\D{0,12}(\d+)/) || norm(q).match(/(\d+)\s*(?:egp|جنيه)/);
     if (bd) setBudget(Math.max(0, +bd[1]));
 
     setIsSearching(true);
     try {
       const res = await api.search(q, 6);
-      if (res?.requested_servings) {
-        setDefServ(res.requested_servings, false);
-      }
       if (res && res.matched_recipes && res.matched_recipes.length > 0) {
-        const effectiveServ = res.requested_servings || defServ;
         const mapped = res.matched_recipes.map((m) => ({
           id: m.recipe_id,
           en: m.recipe_name_en,
@@ -149,9 +142,8 @@ export function SillaProvider({ children }) {
           emoji: "🍲",
           photo: getRecipeImageEntry(m.recipe_id)?.image || null,
           score: m.similarity_score,
-          servings: effectiveServ,
+          servings: defServ,
           base_servings: m.base_servings,
-          scaling_factor: m.scaling_factor,
           ing: {},
         }));
         setResults(mapped);

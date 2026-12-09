@@ -52,28 +52,17 @@ def chat_with_assistant(payload: AssistantChatRequest):
     query = payload.message.strip()
     budget = payload.budget_egp or extract_budget(query)
 
-    # Match recipes using SILLA NLP (also extracts serving count cleanly from query)
+    # Match recipes using SILLA NLP (strips serving phrases so recipe matching stays accurate)
     nlp_res = match_recipe(query, top_k=3)
     msg_servings = nlp_res.get("requested_servings")
 
-    # Priority:
-    # 1. Explicitly specified serving count in the current message
-    # 2. User-selected serving count from the UI (when not just the default)
-    # 3. Application default serving count
-    if msg_servings is not None and msg_servings > 0:
-        servings = int(msg_servings)
-        servings_source = "message"
-    elif payload.servings is not None and payload.servings > 0 and not payload.servings_is_default:
-        servings = int(payload.servings)
-        servings_source = "ui_selected"
-    else:
-        servings = int(payload.servings) if (payload.servings is not None and payload.servings > 0) else DEFAULT_SERVINGS
-        servings_source = "default"
+    # MVP Fixed Base Serving Size: always 4 أفراد to avoid UX mismatch
+    servings = DEFAULT_SERVINGS
 
     extracted = {
         "servings": servings,
         "requested_servings": msg_servings,
-        "servings_source": servings_source,
+        "servings_source": "mvp_fixed_default",
         "budget_egp": budget if budget > 0 else None,
     }
 
@@ -85,10 +74,13 @@ def chat_with_assistant(payload: AssistantChatRequest):
 
     if status == "SUCCESS" and matched:
         top_recipe = matched[0]
+        top_detail = None
         # Enrich top recipes
-        for m in matched:
+        for idx, m in enumerate(matched):
             detail = get_recipe_detail(m["recipe_id"])
             if detail:
+                if idx == 0:
+                    top_detail = detail
                 suggested.append(RecipeSummary(
                     recipe_id=detail["recipe_id"],
                     recipe_name_en=detail["recipe_name_en"],
@@ -105,16 +97,42 @@ def chat_with_assistant(payload: AssistantChatRequest):
                 ))
 
         reply = (
-            f"يا هلا بيك في سيلا! 👩‍🍳 لقد اخترت لك وصفة شهية ومناسبة لطلبك: "
-            f"**{top_recipe['recipe_name_ar']}** ({top_recipe['recipe_name_en']}).\n\n"
-            f"🍽️ الكمية المحسوبة: **{servings} أفراد**.\n"
+            f"يا هلا بيك في سيلا! 👩‍🍳 لقد اخترت لك وصفة شهية ومناسبة لطلبك:\n"
+            f"🍽️ **{top_recipe['recipe_name_ar']}** ({top_recipe['recipe_name_en']})\n"
+            f"👥 **عدد الأفراد: {servings} أفراد** (المقادير المعروضة تكفي 4 أفراد).\n"
         )
+        if msg_servings is not None and msg_servings != DEFAULT_SERVINGS:
+            reply += (
+                f"ℹ️ ملاحظة: طلبت الوصفة لـ {msg_servings} أفراد، لكن المقادير الأساسية المعروضة "
+                f"في النسخة الحالية تكفي **4 أفراد** فقط. يمكنك الاعتماد على المقادير الأساسية أو تعديل الحصص من صفحة تفاصيل الوصفة.\n"
+            )
         if budget > 0:
             reply += f"💰 الميزانية المحددة: **{budget:.0f} جنيه**.\n"
 
+        if top_detail:
+            base_s = float(top_detail.get("base_servings") or DEFAULT_SERVINGS)
+            scale = DEFAULT_SERVINGS / base_s if base_s > 0 else 1.0
+
+            ingredients = top_detail.get("ingredients") or []
+            if ingredients:
+                reply += "\n**المكونات والكميات (تكفي 4 أفراد):**\n"
+                for ing in ingredients:
+                    ing_name = ing.get("canonical_name_ar") or ing.get("original_name") or ""
+                    raw_qty = float(ing.get("quantity") or 0)
+                    scaled_qty = round(raw_qty * scale, 1)
+                    qty_str = str(int(scaled_qty)) if scaled_qty == int(scaled_qty) else str(scaled_qty)
+                    unit = ing.get("unit") or ""
+                    reply += f"- {ing_name}: {qty_str} {unit}".strip() + "\n"
+
+            instructions = top_detail.get("instructions") or []
+            if instructions:
+                reply += "\n**طريقة التحضير:**\n"
+                for step_idx, step_text in enumerate(instructions, start=1):
+                    reply += f"{step_idx}. {step_text}\n"
+
         reply += (
-            f"\nيمكنك الآن استعراض مقادير الوصفة، فحص النواقص بناءً على مخزونك (Pantry)، "
-            f"أو التوجه فوراً إلى سلة المشتريات لحساب التكلفة ومقارنتها بين المتاجر!"
+            "\nيمكنك الآن استعراض صفحة الوصفة، فحص النواقص بناءً على مخزونك (Pantry)، "
+            "أو التوجه فوراً إلى سلة المشتريات لحساب التكلفة ومقارنتها بين المتاجر!"
         )
 
         actions.append({

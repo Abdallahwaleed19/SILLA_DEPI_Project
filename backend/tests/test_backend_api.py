@@ -97,80 +97,66 @@ def test_catalog_endpoints():
 
 
 def test_assistant_chat():
-    """Verify /api/assistant/chat extracts entities and recommends recipes."""
+    """Verify /api/assistant/chat recommends recipes with unified 4-serving quantities, steps, and clear notice."""
     req = AssistantChatRequest(
         message="عايز أعمل كشري لـ 5 أشخاص",
-        servings=5
+        servings=4,
+        servings_is_default=True,
     )
     chat = chat_with_assistant(req)
     assert chat.reply
     assert len(chat.suggested_recipes) > 0
-    assert chat.extracted_entities["servings"] == 5
+    assert chat.extracted_entities["servings"] == 4
+    assert "4 أفراد" in chat.reply
+    assert "المكونات والكميات" in chat.reply
+    assert "طريقة التحضير" in chat.reply
+    assert "ملاحظة: طلبت الوصفة لـ 5 أفراد" in chat.reply
 
 
 def test_e2e_serving_size_priority_and_cart_scaling():
-    """End-to-end test: Assistant -> NLP -> BUILD_CART -> Smart Cart scaling & pricing."""
-    # 1. Default UI (4) MUST NOT override explicit message request (7)
-    chat_7 = chat_with_assistant(AssistantChatRequest(
-        message="عايز أعمل محشي لسبعة أفراد",
-        servings=4,
-        servings_is_default=True,
-    ))
-    assert chat_7.extracted_entities["servings"] == 7
-    assert chat_7.extracted_entities["requested_servings"] == 7
-    assert chat_7.extracted_entities["servings_source"] == "message"
-    assert len(chat_7.suggested_recipes) > 0
-    assert chat_7.suggested_recipes[0].recipe_id == "R0009"
-
-    build_action_7 = next(a for a in chat_7.actions if a["type"] == "BUILD_CART")
-    assert build_action_7["servings"] == 7
-
-    # 2. Same dish for 2, 4, 6, 7 people retrieves the same recipe with exact servings
-    for msg, exp_serv in [
-        ("عايز أعمل محشي", 4),
-        ("عايز أعمل محشي لأربع أفراد", 4),
-        ("عايز أعمل محشي لستة أفراد", 6),
-        ("عايز أعمل محشي لسبعة أفراد", 7),
-        ("عايز أعمل محشي لشخصين", 2),
-    ]:
+    """End-to-end test: Unified 4-serving MVP assistant flow + Smart Cart scaling."""
+    # 1. Verify all 6 MVP scenarios return correct recipe, 4-serving ingredients, steps, and no contradictions
+    scenarios = [
+        ("عايز أعمل محشي", "R0009", None),
+        ("عايز أعمل محشي لستة أفراد", "R0009", 6),
+        ("عايز مكرونة بشاميل", "R0001", None),
+        ("عايز مكرونة بشاميل لعشرة أفراد", "R0001", 10),
+        ("عايز أعمل كفتة", "R0007", None),
+        ("How to make chicken curry?", "R0236", None),
+    ]
+    for msg, exp_rid, mentioned_servings in scenarios:
         res = chat_with_assistant(AssistantChatRequest(
             message=msg,
             servings=4,
             servings_is_default=True,
         ))
-        assert res.extracted_entities["servings"] == exp_serv
-        assert len(res.suggested_recipes) > 0
-        assert res.suggested_recipes[0].recipe_id == "R0009"
+        assert len(res.suggested_recipes) > 0, f"No recipe for '{msg}'"
+        assert res.suggested_recipes[0].recipe_id == exp_rid, f"Expected {exp_rid} for '{msg}', got {res.suggested_recipes[0].recipe_id}"
+        assert res.extracted_entities["servings"] == 4
+        assert "4 أفراد" in res.reply
+        assert "المكونات والكميات" in res.reply
+        assert "طريقة التحضير" in res.reply
+        build_action = next(a for a in res.actions if a["type"] == "BUILD_CART")
+        assert build_action["servings"] == 4
+        if mentioned_servings is not None:
+            assert res.extracted_entities["requested_servings"] == mentioned_servings
+            assert f"طلبت الوصفة لـ {mentioned_servings} أفراد" in res.reply
+            assert f"الكمية المحسوبة: **{mentioned_servings}" not in res.reply
 
-    # 3. User-selected UI servings (6) used when message has no serving count
-    chat_ui = chat_with_assistant(AssistantChatRequest(
-        message="عايز أعمل محشي",
-        servings=6,
-        servings_is_default=False,
-    ))
-    assert chat_ui.extracted_entities["servings"] == 6
-    assert chat_ui.extracted_entities["servings_source"] == "ui_selected"
-
-    # 4. Explicit message serving count (2) overrides user-selected UI servings (6)
-    chat_override = chat_with_assistant(AssistantChatRequest(
-        message="عايز أعمل محشي لشخصين",
-        servings=6,
-        servings_is_default=False,
-    ))
-    assert chat_override.extracted_entities["servings"] == 2
-    assert chat_override.extracted_entities["servings_source"] == "message"
-
-    # 5. Clarification when no dish is specified still preserves extracted servings (2)
-    chat_clar = chat_with_assistant(AssistantChatRequest(
-        message="Suggest a recipe for 2 servings",
+    # 2. Smart Cart scales R0009 (base_servings=6) to 4 servings cleanly in one pass
+    cart_4 = generate_cart(CartGenerateRequest(
+        recipe_ids=["R0009"],
         servings=4,
-        servings_is_default=True,
+        optimize_budget=False,
     ))
-    assert chat_clar.extracted_entities["servings"] == 2
-    assert chat_clar.extracted_entities["servings_source"] == "message"
-    assert len(chat_clar.suggested_recipes) == 0
+    assert cart_4["success"] is True
+    r_summary_4 = cart_4["recipes"][0]
+    assert r_summary_4["base_servings"] == 6.0
+    assert r_summary_4["target_servings"] == 4.0
+    assert r_summary_4["scale_factor"] == round(4 / 6.0, 2)
+    assert cart_4["smart_cart_total_egp"] > 0
 
-    # 6. Smart Cart receives BUILD_CART servings and scales quantities exactly once
+    # 3. Verify Smart Cart still scales accurately for custom cart servings (2 vs 12) without double-scaling
     cart_2 = generate_cart(CartGenerateRequest(
         recipe_ids=["R0009"],
         servings=2,
@@ -182,12 +168,6 @@ def test_e2e_serving_size_priority_and_cart_scaling():
         optimize_budget=False,
     ))
     assert cart_2["success"] is True and cart_12["success"] is True
-    r_summary_2 = cart_2["recipes"][0]
-    r_summary_12 = cart_12["recipes"][0]
-    assert r_summary_2["base_servings"] == 6.0
-    assert r_summary_2["scale_factor"] == round(2 / 6.0, 2)
-    assert r_summary_12["scale_factor"] == round(12 / 6.0, 2)
-
     qty_2 = {it["ingredient_id"]: it["total_quantity_needed"] for it in cart_2["cart_items"]}
     qty_12 = {it["ingredient_id"]: it["total_quantity_needed"] for it in cart_12["cart_items"]}
     for ing_id in qty_2:

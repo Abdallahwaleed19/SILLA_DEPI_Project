@@ -46,15 +46,11 @@ export default function Cook() {
     try {
       const res = await api.chatAssistant({
         message: text,
-        servings: servingsIsCustom ? defServ : null,
-        servingsIsDefault: !servingsIsCustom,
+        servings: 4,
+        servingsIsDefault: true,
         budgetEgp: budget,
       });
 
-      if (res.extracted_entities?.servings) {
-        const fromMsg = res.extracted_entities?.servings_source === "message";
-        setDefServ(res.extracted_entities.servings, fromMsg ? false : servingsIsCustom);
-      }
       if (res.extracted_entities?.budget_egp) {
         setBudget(res.extracted_entities.budget_egp);
       }
@@ -154,7 +150,7 @@ export default function Cook() {
                           <button
                             className="btn sm"
                             disabled={isAdded}
-                            onClick={() => addRecipe(rid, m.entities?.servings ?? null)}
+                            onClick={() => addRecipe(rid, 4)}
                             style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                           >
                             {isAdded ? <Check size={14} /> : <Plus size={14} />}
