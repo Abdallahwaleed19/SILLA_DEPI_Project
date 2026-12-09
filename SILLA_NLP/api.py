@@ -144,7 +144,12 @@ class SillaRecipeMatcher:
                 "match_reason": r["match_rationale"],
                 "is_core_recipe": bool(r["is_core"]),
                 "description_ar": r["description_ar"],
-                "description_en": r["description_en"]
+                "description_en": r["description_en"],
+                "base_servings": r.get("base_servings"),
+                "requested_servings": r.get("requested_servings"),
+                "scaling_factor": r.get("scaling_factor"),
+                "scaling_available": r.get("scaling_available", False),
+                "scaling_note": r.get("scaling_note"),
             })
 
         return {
@@ -152,6 +157,7 @@ class SillaRecipeMatcher:
             "query": user_query,
             "normalized_query": bundle["normalized_query"],
             "language": detected_lang,
+            "requested_servings": bundle.get("requested_servings"),
             "matched_recipes": matched_recipes,
             "rejection_reason": rejection_ar,
             "rejection_reason_en": rejection_en,

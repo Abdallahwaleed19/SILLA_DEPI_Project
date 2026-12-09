@@ -99,12 +99,13 @@ export const api = {
   },
 
   // SILLA AI Assistant
-  chatAssistant: ({ message, servings = null, budgetEgp = null }) =>
+  chatAssistant: ({ message, servings = null, servingsIsDefault = false, budgetEgp = null }) =>
     request("/assistant/chat", {
       method: "POST",
       body: JSON.stringify({
         message,
         servings,
+        servings_is_default: servingsIsDefault,
         budget_egp: budgetEgp,
       }),
     }),

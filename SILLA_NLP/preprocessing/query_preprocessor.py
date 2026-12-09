@@ -282,14 +282,111 @@ def extract_content_stems(text: str) -> Set[str]:
     return stems
 
 
+_ARABIC_INDIC_TRANS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+ARABIC_NUMBER_WORDS = {
+    "واحد": 1, "واحده": 1,
+    "اتنين": 2, "اثنين": 2, "اثنان": 2,
+    "تلاته": 3, "تلات": 3, "ثلاثه": 3, "ثلاث": 3,
+    "اربعه": 4, "اربع": 4,
+    "خمسه": 5, "خمس": 5,
+    "سته": 6, "ست": 6,
+    "سبعه": 7, "سبع": 7,
+    "تمانيه": 8, "تمن": 8, "ثمانيه": 8, "ثماني": 8, "ثمان": 8,
+    "تسعه": 9, "تسع": 9,
+    "عشره": 10, "عشر": 10,
+    "حداشر": 11, "احد عشر": 11, "احدى عشر": 11,
+    "اتناشر": 12, "اثنا عشر": 12, "اثني عشر": 12, "اثنتا عشر": 12,
+}
+
+ENGLISH_NUMBER_WORDS = {
+    "one": 1, "a": 1, "an": 1,
+    "two": 2, "couple": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+}
+
+_AR_UNIT = r"(?:افراد|فرد|اشخاص|شخص|انفار|نفر|وجبات|وجبه|حصص|حصه)"
+_AR_PREFIX = r"(?:تكفي\s+لـ?\s*|يكفي\s+لـ?\s*|تكفي\s*|يكفي\s*|حوالي\s*|على\s+قد\s*|عدد\s+|لـ?\s*)?"
+_AR_WORDS_ALT = "|".join(sorted(ARABIC_NUMBER_WORDS.keys(), key=len, reverse=True))
+
+_EN_UNIT = r"(?:people|persons|person|servings|serving|portions|portion|guests|guest|pax)"
+_EN_WORDS_ALT = "|".join(sorted(ENGLISH_NUMBER_WORDS.keys(), key=len, reverse=True))
+
+SERVING_PATTERNS = [
+    # 1. Arabic dual: لفردين، لشخصين، تكفي فردين، شخصين
+    (re.compile(rf"(?:^|\s){_AR_PREFIX}(?:فردين|شخصين|نفرين)(?=\s|[،,.!؟?]|$)"), lambda m: 2),
+    # 2. Arabic digits + unit: لـ 5 أفراد، تكفي 5 أشخاص، 4 أفراد
+    (re.compile(rf"(?:^|\s){_AR_PREFIX}(\d+)\s*{_AR_UNIT}(?=\s|[،,.!؟?]|$)"), lambda m: int(m.group(1))),
+    # 3. Arabic number words + unit: لأربع أفراد، لستة أفراد، لسبعة أفراد، تكفي خمسة أشخاص
+    (re.compile(rf"(?:^|\s){_AR_PREFIX}({_AR_WORDS_ALT})\s*{_AR_UNIT}(?=\s|[،,.!؟?]|$)"), lambda m: ARABIC_NUMBER_WORDS.get(m.group(1))),
+    # 4. Arabic singular: لفرد، لشخص، لفرد واحد، لشخص واحد
+    (re.compile(rf"(?:^|\s)(?:تكفي\s+|يكفي\s+|لـ?\s*)(?:فرد|شخص)(?:\s+واحد)?(?=\s|[،,.!؟?]|$)"), lambda m: 1),
+    # 5. English 'serves <num>' or 'serving <num>'
+    (re.compile(rf"\b(?:serves|serving|feeds)\s+(\d+)\b", re.IGNORECASE), lambda m: int(m.group(1))),
+    (re.compile(rf"\b(?:serves|serving|feeds)\s+({_EN_WORDS_ALT})\b", re.IGNORECASE), lambda m: ENGLISH_NUMBER_WORDS.get(m.group(1).lower())),
+    # 6. English 'for <num> people/servings/persons' or 'for a couple of people'
+    (re.compile(rf"\b(?:for\s+)?a\s+couple(?:\s+of)?\s+{_EN_UNIT}\b", re.IGNORECASE), lambda m: 2),
+    (re.compile(rf"\b(?:for\s+)?(\d+)\s+{_EN_UNIT}\b", re.IGNORECASE), lambda m: int(m.group(1))),
+    (re.compile(rf"\b(?:for\s+)?({_EN_WORDS_ALT})\s+{_EN_UNIT}\b", re.IGNORECASE), lambda m: ENGLISH_NUMBER_WORDS.get(m.group(1).lower())),
+]
+
+
+def extract_servings_info(raw_query: str) -> Dict[str, Any]:
+    """
+    Extract requested serving count (e.g. 'لستة أفراد' -> 6, 'لشخصين' -> 2, 'for 4 servings' -> 4)
+    and return the query with serving-count expressions cleanly removed.
+    """
+    if not raw_query or not isinstance(raw_query, str):
+        return {
+            "requested_servings": None,
+            "serving_expression": None,
+            "query_without_servings": "",
+        }
+
+    norm = normalize_arabic(raw_query.strip()).translate(_ARABIC_INDIC_TRANS)
+    requested_servings: Optional[int] = None
+    serving_expression: Optional[str] = None
+    cleaned = norm
+
+    for pat, extractor in SERVING_PATTERNS:
+        m = pat.search(cleaned)
+        if m:
+            val = extractor(m)
+            if val is not None and val > 0:
+                if requested_servings is None:
+                    requested_servings = val
+                    serving_expression = m.group(0).strip()
+                cleaned = (cleaned[:m.start()] + " " + cleaned[m.end():]).strip()
+
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ،,.!؟?")
+    return {
+        "requested_servings": requested_servings,
+        "serving_expression": serving_expression,
+        "query_without_servings": cleaned if requested_servings is not None else raw_query.strip(),
+    }
+
+
 def clean_query_text(query: str) -> str:
-    """Strip conversational prefixes, colloquial fillers, and normalize synonyms."""
+    """Strip conversational prefixes, serving-count expressions, colloquial fillers, and normalize synonyms."""
     if not query:
         return ""
     
-    q = query.strip()
+    # 0. Strip serving-count expressions first so numbers/units never pollute matching
+    serving_info = extract_servings_info(query)
+    q = serving_info["query_without_servings"] or ""
+    if not q:
+        return ""
     
-    # 1. Normalize alef & basic characters first
+    # 1. Normalize alef & basic characters
     q = normalize_arabic(q)
     
     # 2. Strip conversational prefixes
@@ -405,7 +502,7 @@ def parse_negation_intent(raw_query: str) -> Dict[str, Any]:
     Supports single and compound negations (e.g. 'من غير لحمة ولا فراخ', 'بدون لبن أو جبنة', 'without meat nor chicken').
     Correctly identifies whether an alternative was provided.
     """
-    q_raw = raw_query.strip()
+    q_raw = extract_servings_info(raw_query)["query_without_servings"] or raw_query.strip()
 
     # Direct property negations where the adjective/property itself is negated (e.g. 'مش حارة', 'not spicy')
     spicy_neg_m = re.search(r"\b(?:مش\s+(?:حار[ةه]?|سبايسي)|not\s+spicy|non-spicy)\b", q_raw, re.IGNORECASE)
@@ -500,13 +597,16 @@ def preprocess_query_bundle(raw_query: str) -> Dict[str, any]:
     """
     Produce structured query representations:
     - raw_query: original text
-    - normalized_query: cleaned and synonym-expanded
+    - normalized_query: cleaned and synonym-expanded (without serving-count expressions)
     - tokens: list of clean tokens
     - content_stems: set of informative stems
     - language_hint: 'ar', 'en', or 'mixed'
     - negation_info: negation/exclusion metadata
+    - serving_info: extracted serving count & expression metadata
+    - requested_servings: int or None
     """
     raw_query = raw_query.strip()
+    serving_info = extract_servings_info(raw_query)
     cleaned = clean_query_text(raw_query)
     neg_info = parse_negation_intent(raw_query)
     
@@ -531,5 +631,7 @@ def preprocess_query_bundle(raw_query: str) -> Dict[str, any]:
         "tokens": tokens,
         "content_stems": stems,
         "language_hint": lang,
-        "negation_info": neg_info
+        "negation_info": neg_info,
+        "serving_info": serving_info,
+        "requested_servings": serving_info["requested_servings"],
     }

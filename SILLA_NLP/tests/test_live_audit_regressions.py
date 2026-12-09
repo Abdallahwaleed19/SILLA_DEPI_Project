@@ -448,6 +448,65 @@ class TestLiveAuditRegressions(unittest.TestCase):
             self.assertEqual(resp["status"], "REQUEST_CLARIFICATION", f"Expected REQUEST_CLARIFICATION for '{q}', got {resp['status']}")
             self.assertEqual(len(resp["matched_recipes"]), 0, f"Expected 0 recipes for '{q}'")
 
+    def test_serving_size_invariance_mahshi(self):
+        """Verify variable serving counts do not affect recipe matching for the same dish."""
+        base_resp = match_recipe("عايز أعمل محشي", top_k=3)
+        self.assertEqual(base_resp["status"], "SUCCESS")
+        self.assertIsNone(base_resp["requested_servings"])
+        base_top_id = base_resp["matched_recipes"][0]["recipe_id"]
+
+        variants = [
+            ("عايز أعمل محشي لأربع أفراد", 4),
+            ("عايز أعمل محشي لستة أفراد", 6),
+            ("عايز أعمل محشي لسبعة أفراد", 7),
+            ("عايز أعمل محشي لشخصين", 2),
+            ("عايز أعمل محشي لفردين", 2),
+            ("عايز أعمل محشي تكفي 5 أشخاص", 5),
+        ]
+        for q, expected_servings in variants:
+            resp = match_recipe(q, top_k=3)
+            self.assertEqual(resp["status"], "SUCCESS", f"Query '{q}' failed with {resp['status']}")
+            self.assertEqual(resp["requested_servings"], expected_servings, f"Wrong servings for '{q}'")
+            self.assertTrue(len(resp["matched_recipes"]) > 0)
+            top = resp["matched_recipes"][0]
+            self.assertEqual(top["recipe_id"], base_top_id, f"Recipe mismatch for '{q}'")
+            self.assertTrue(top["scaling_available"])
+            self.assertAlmostEqual(top["scaling_factor"], round(expected_servings / top["base_servings"], 4), places=4)
+
+    def test_serving_size_extraction_and_scaling(self):
+        """Verify Arabic and English serving-count extraction on Bechamel and Chicken Curry."""
+        r_ar = match_recipe("عايز مكرونة بشاميل لـ 5 أفراد", top_k=3)
+        self.assertEqual(r_ar["status"], "SUCCESS")
+        self.assertEqual(r_ar["requested_servings"], 5)
+        self.assertEqual(r_ar["matched_recipes"][0]["recipe_id"], "R0001")
+        self.assertAlmostEqual(
+            r_ar["matched_recipes"][0]["scaling_factor"],
+            round(5 / r_ar["matched_recipes"][0]["base_servings"], 4),
+            places=4,
+        )
+
+        r_en = match_recipe("I want chicken curry for 6 people.", top_k=3)
+        self.assertEqual(r_en["status"], "SUCCESS")
+        self.assertEqual(r_en["requested_servings"], 6)
+        self.assertIn("دجاج", r_en["matched_recipes"][0]["recipe_name_ar"])
+
+        from SILLA_NLP.preprocessing.query_preprocessor import extract_servings_info
+        for expr, expected in [
+            ("pasta for 4 servings", 4),
+            ("koshari serves 6", 6),
+            ("molokhia for 8 persons", 8),
+            ("عايز كشري لـ 3 أفراد", 3),
+        ]:
+            info = extract_servings_info(expr)
+            self.assertEqual(info["requested_servings"], expected, f"Failed on '{expr}'")
+
+    def test_serving_size_without_dish_requests_clarification(self):
+        """Verify serving count alone without a dish triggers REQUEST_CLARIFICATION while preserving servings."""
+        resp = match_recipe("Suggest a recipe for 2 servings.", top_k=3)
+        self.assertEqual(resp["status"], "REQUEST_CLARIFICATION")
+        self.assertEqual(resp["requested_servings"], 2)
+        self.assertEqual(len(resp["matched_recipes"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

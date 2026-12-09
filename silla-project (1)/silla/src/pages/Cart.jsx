@@ -33,9 +33,13 @@ export default function Cart() {
       if (!plan || plan.length === 0) return;
       try {
         const recipeIds = plan.map((p) => p.id);
+        const servingsPayload =
+          plan.length === 1
+            ? plan[0].servings || 4
+            : Object.fromEntries(plan.map((p) => [p.id, p.servings || 4]));
         const res = await api.compareStores({
           recipeIds,
-          servings: plan[0]?.servings || 4,
+          servings: servingsPayload,
           userPantry: pantry,
         });
         if (res && res.store_rankings) {

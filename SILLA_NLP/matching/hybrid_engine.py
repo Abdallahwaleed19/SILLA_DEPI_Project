@@ -96,6 +96,7 @@ class HybridEngine:
         has_neg = neg_info.get("has_negation", False)
         has_alt = neg_info.get("has_alternative", False)
         excluded_stems = neg_info.get("excluded_stems", set())
+        requested_servings = bundle.get("requested_servings")
 
         # Step 1: Domain & Intent Guard Check
         guard_res = self.guard.inspect(raw_query, norm_query, negation_info=neg_info)
@@ -105,6 +106,7 @@ class HybridEngine:
             return {
                 "query": raw_query,
                 "normalized_query": norm_query,
+                "requested_servings": requested_servings,
                 "is_valid": False,
                 "status": status,
                 "guard_decision": decision,
@@ -203,8 +205,15 @@ class HybridEngine:
                 if "مفروم" not in self.full_content_stems_cache[rid]:
                     minced_penalty = -0.15
 
+            # Head-noun title bonus: prioritize dishes whose primary name starts with the requested dish
+            head_noun_bonus = 0.0
+            if len(q_food_stems) == 1:
+                first_ar_word = normalize_arabic(r_info["name_ar"]).split()[0] if r_info["name_ar"].strip() else ""
+                if first_ar_word and first_ar_word in effective_stems:
+                    head_noun_bonus = 0.04
+
             # Final Hybrid Score
-            final_score = base_score + overlap_bonus + core_applied + multi_ing_bonus + minced_penalty
+            final_score = base_score + overlap_bonus + core_applied + multi_ing_bonus + minced_penalty + head_noun_bonus
 
             # Build Match Rationale
             rationales = []
@@ -225,6 +234,16 @@ class HybridEngine:
 
             rationale_str = " | ".join(rationales) if rationales else "تشابه سياقي عام"
 
+            base_servings = r_info.get("base_servings")
+            if base_servings is not None and base_servings > 0:
+                scaling_available = True
+                scaling_factor = round(float(requested_servings) / float(base_servings), 4) if requested_servings is not None else 1.0
+                scaling_note = None
+            else:
+                scaling_available = False
+                scaling_factor = None
+                scaling_note = "Original serving size is unavailable; scaling cannot be computed."
+
             candidates.append({
                 "recipe_id": rid,
                 "recipe_name_ar": r_info["name_ar"],
@@ -233,6 +252,11 @@ class HybridEngine:
                 "category": r_info["category"],
                 "description_ar": r_info["desc_ar"],
                 "description_en": r_info["desc_en"],
+                "base_servings": base_servings,
+                "requested_servings": requested_servings,
+                "scaling_factor": scaling_factor,
+                "scaling_available": scaling_available,
+                "scaling_note": scaling_note,
                 "is_core": r_info["is_core"],
                 "hybrid_score": round(float(final_score), 4),
                 "dense_score": round(float(d_score), 4),
@@ -252,6 +276,7 @@ class HybridEngine:
             return {
                 "query": raw_query,
                 "normalized_query": norm_query,
+                "requested_servings": requested_servings,
                 "is_valid": False,
                 "status": "REJECTED_LOW_CONFIDENCE",
                 "guard_decision": "LOW_CONFIDENCE_MATCH",
@@ -268,6 +293,7 @@ class HybridEngine:
             return {
                 "query": raw_query,
                 "normalized_query": norm_query,
+                "requested_servings": requested_servings,
                 "is_valid": False,
                 "status": "REJECTED_LOW_CONFIDENCE",
                 "guard_decision": "LOW_CONFIDENCE_MATCH",
@@ -280,6 +306,7 @@ class HybridEngine:
         return {
             "query": raw_query,
             "normalized_query": norm_query,
+            "requested_servings": requested_servings,
             "is_valid": True,
             "status": "SUCCESS",
             "guard_decision": "ACCEPT",

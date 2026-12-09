@@ -78,6 +78,11 @@ class MatchedRecipe(BaseModel):
     description_en: Optional[str] = None
     image_url: Optional[str] = None
     estimated_cost_egp: Optional[float] = None
+    base_servings: Optional[float] = None
+    requested_servings: Optional[int] = None
+    scaling_factor: Optional[float] = None
+    scaling_available: Optional[bool] = None
+    scaling_note: Optional[str] = None
 
 
 class SearchResponse(BaseModel):
@@ -85,6 +90,7 @@ class SearchResponse(BaseModel):
     query: str
     normalized_query: Optional[str] = None
     language: Optional[str] = None
+    requested_servings: Optional[int] = None
     matched_recipes: List[MatchedRecipe] = []
     rejection_reason: Optional[str] = None
     rejection_reason_en: Optional[str] = None
@@ -128,6 +134,7 @@ class AssistantChatRequest(BaseModel):
     pantry: Optional[List[str]] = None
     budget_egp: Optional[float] = None
     servings: Optional[int] = None
+    servings_is_default: bool = False
 
 
 class AssistantChatResponse(BaseModel):

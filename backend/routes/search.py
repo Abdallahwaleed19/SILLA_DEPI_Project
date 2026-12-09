@@ -39,6 +39,7 @@ def search_recipes(payload: SearchRequest):
         query=result.get("query", payload.query),
         normalized_query=result.get("normalized_query"),
         language=result.get("language"),
+        requested_servings=result.get("requested_servings"),
         matched_recipes=matched_recipes,
         rejection_reason=result.get("rejection_reason"),
         rejection_reason_en=result.get("rejection_reason_en"),

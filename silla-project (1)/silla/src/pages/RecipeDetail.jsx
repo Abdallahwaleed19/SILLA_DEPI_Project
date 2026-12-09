@@ -9,7 +9,7 @@ import RecipeImage from "../components/RecipeImage";
 
 export default function RecipeDetail() {
   const { id } = useParams();
-  const { name, defServ, pantry, addRecipe, setServ, plan, lang } = useSilla();
+  const { name, defServ, setDefServ, pantry, addRecipe, setServ, plan, lang } = useSilla();
 
   const [dbRecipe, setDbRecipe] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -217,7 +217,12 @@ export default function RecipeDetail() {
             <div className="stepper">
               <button
                 aria-label="Fewer servings"
-                onClick={() => setN(Math.max(1, n - 1))}
+                onClick={() => {
+                  const next = Math.max(1, n - 1);
+                  setN(next);
+                  setDefServ(next, true);
+                  if (added) setServ(id, next);
+                }}
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
               >
                 <Minus size={14} />
@@ -225,7 +230,12 @@ export default function RecipeDetail() {
               <b style={{ fontSize: "1.1rem" }}>{n}</b>
               <button
                 aria-label="More servings"
-                onClick={() => setN(n + 1)}
+                onClick={() => {
+                  const next = n + 1;
+                  setN(next);
+                  setDefServ(next, true);
+                  if (added) setServ(id, next);
+                }}
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
               >
                 <Plus size={14} />

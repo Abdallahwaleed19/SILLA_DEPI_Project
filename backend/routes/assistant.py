@@ -11,27 +11,17 @@ from typing import Dict, Any, List
 from fastapi import APIRouter
 from backend.schemas.schemas import AssistantChatRequest, AssistantChatResponse, RecipeSummary
 from SILLA_NLP.api import match_recipe
+from SILLA_NLP.preprocessing.query_preprocessor import extract_servings_info
 from backend.services.db_service import get_recipe_detail
 
 router = APIRouter()
+DEFAULT_SERVINGS = 4
 
 
 def extract_servings(text: str) -> int:
-    """Extracts number of people/servings from Arabic or English text."""
-    # Match patterns like: "4 أفراد", "لـ 5 اشخاص", "for 4 people", "servings: 6"
-    ar_match = re.search(r'(?:لـ?|تكفي\s*|حوالي\s*)?(\d+)\s*(?:أفراد|افراد|أشخاص|اشخاص|شخص|وجبات|حصص)', text)
-    if ar_match:
-        try:
-            return int(ar_match.group(1))
-        except ValueError:
-            pass
-    en_match = re.search(r'(?:for\s*)?(\d+)\s*(?:people|persons|servings|portions)', text, re.IGNORECASE)
-    if en_match:
-        try:
-            return int(en_match.group(1))
-        except ValueError:
-            pass
-    return 4
+    """Extracts number of people/servings from Arabic or English text using NLP extractor."""
+    val = extract_servings_info(text).get("requested_servings")
+    return int(val) if val is not None else DEFAULT_SERVINGS
 
 
 def extract_budget(text: str) -> float:
@@ -60,16 +50,33 @@ def chat_with_assistant(payload: AssistantChatRequest):
     Conversational assistant for SILLA.
     """
     query = payload.message.strip()
-    servings = payload.servings or extract_servings(query)
     budget = payload.budget_egp or extract_budget(query)
-    
+
+    # Match recipes using SILLA NLP (also extracts serving count cleanly from query)
+    nlp_res = match_recipe(query, top_k=3)
+    msg_servings = nlp_res.get("requested_servings")
+
+    # Priority:
+    # 1. Explicitly specified serving count in the current message
+    # 2. User-selected serving count from the UI (when not just the default)
+    # 3. Application default serving count
+    if msg_servings is not None and msg_servings > 0:
+        servings = int(msg_servings)
+        servings_source = "message"
+    elif payload.servings is not None and payload.servings > 0 and not payload.servings_is_default:
+        servings = int(payload.servings)
+        servings_source = "ui_selected"
+    else:
+        servings = int(payload.servings) if (payload.servings is not None and payload.servings > 0) else DEFAULT_SERVINGS
+        servings_source = "default"
+
     extracted = {
         "servings": servings,
+        "requested_servings": msg_servings,
+        "servings_source": servings_source,
         "budget_egp": budget if budget > 0 else None,
     }
 
-    # Match recipes using SILLA NLP
-    nlp_res = match_recipe(query, top_k=3)
     status = nlp_res.get("status")
     matched = nlp_res.get("matched_recipes", [])
 

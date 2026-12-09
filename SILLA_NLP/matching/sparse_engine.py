@@ -30,7 +30,7 @@ class SparseEngine:
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                SELECT recipe_id, recipe_name_en, recipe_name_ar, description, description_ar, cuisine, category
+                SELECT recipe_id, recipe_name_en, recipe_name_ar, description, description_ar, cuisine, category, base_servings
                 FROM recipes
                 ORDER BY recipe_id;
             """)
@@ -60,6 +60,7 @@ class SparseEngine:
             desc_ar = r[4] or ""
             cuisine = r[5] or ""
             category = r[6] or ""
+            base_servings = float(r[7]) if r[7] is not None and float(r[7]) > 0 else None
             ings = ri_map.get(rid, {"en": [], "ar": []})
 
             self.recipes[rid] = {
@@ -70,6 +71,7 @@ class SparseEngine:
                 "desc_ar": desc_ar,
                 "cuisine": cuisine,
                 "category": category,
+                "base_servings": base_servings,
                 "ingredients_en": list(set(ings["en"])),
                 "ingredients_ar": list(set(ings["ar"])),
                 "is_core": (1 <= int(rid.replace("R", "")) <= 16)

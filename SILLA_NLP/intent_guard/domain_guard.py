@@ -182,9 +182,10 @@ class DomainGuard:
             }
 
         # 4. Ambiguous / Generic query check (all tokens are ambiguous fillers or modifiers)
-        from SILLA_NLP.preprocessing.query_preprocessor import STOP_WORDS
+        from SILLA_NLP.preprocessing.query_preprocessor import STOP_WORDS, extract_servings_info
         norm_tokens = [t.lower() for t in normalized_query.split() if len(t) > 1]
-        raw_tokens = [t.lower() for t in raw_query.split() if len(t) > 1]
+        raw_no_servings = extract_servings_info(raw_query)["query_without_servings"]
+        raw_tokens = [t.lower() for t in re.split(r"[^\w]+", raw_no_servings) if len(t) > 1]
         all_tokens = norm_tokens or raw_tokens
         if not all_tokens:
             return {
