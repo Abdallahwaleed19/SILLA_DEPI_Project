@@ -13,7 +13,7 @@ from typing import List
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Database paths
-DEFAULT_SQLITE_PATH = BASE_DIR / "SILLA_Data_Engineering" / "database" / "silla_staging.db"
+DEFAULT_SQLITE_PATH = BASE_DIR / "modules" / "data_engineering" / "database" / "silla_staging.db"
 DB_PATH = Path(os.getenv("SILLA_DB_PATH", str(DEFAULT_SQLITE_PATH)))
 
 # PostgreSQL URL if available
@@ -37,5 +37,5 @@ if EXTRA_CORS:
     CORS_ORIGINS.extend([origin.strip() for origin in EXTRA_CORS.split(",") if origin.strip()])
 
 # Frontend build path (for single-container production serving)
-DEFAULT_FRONTEND_DIST = BASE_DIR / "silla-project (1)" / "silla" / "dist"
+DEFAULT_FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
 FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR", str(DEFAULT_FRONTEND_DIST)))

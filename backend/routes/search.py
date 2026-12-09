@@ -6,7 +6,7 @@ Semantic & Hybrid NLP Search Route.
 
 from fastapi import APIRouter
 from backend.schemas.schemas import SearchRequest, SearchResponse
-from SILLA_NLP.api import match_recipe
+from modules.nlp.api import match_recipe
 from backend.services.db_service import get_recipe_detail
 
 router = APIRouter()

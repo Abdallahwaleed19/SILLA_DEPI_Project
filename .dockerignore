@@ -25,5 +25,9 @@ scratch/
 *.png
 *.jpg
 *.jpeg
-!silla-project (1)/silla/public/images/*.jpg
-!silla-project (1)/silla/public/images/*.png
+!frontend/public/images/*.jpg
+!frontend/public/images/*.jpeg
+!frontend/public/images/*.png
+!frontend/public/images/recipes/*.jpg
+!frontend/public/images/recipes/*.jpeg
+!frontend/public/images/recipes/*.png

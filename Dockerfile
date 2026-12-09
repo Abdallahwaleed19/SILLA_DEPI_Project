@@ -5,12 +5,12 @@ FROM node:20-alpine AS frontend-builder
 WORKDIR /build
 
 # Copy frontend package manifests and install dependencies
-COPY ["silla-project (1)/silla/package.json", "./"]
-COPY ["silla-project (1)/silla/package-lock.json*", "./"]
+COPY ["frontend/package.json", "./"]
+COPY ["frontend/package-lock.json*", "./"]
 RUN npm install --legacy-peer-deps
 
 # Copy frontend source and build static bundle
-COPY ["silla-project (1)/silla/", "./"]
+COPY ["frontend/", "./"]
 RUN npm run build
 
 # ==========================================
@@ -40,11 +40,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Pre-cache FastEmbed multilingual model into image for zero-latency cold start
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
 
-# Copy core Python modules and databases
-COPY SILLA_Data_Engineering/ ./SILLA_Data_Engineering/
-COPY SILLA_NLP/ ./SILLA_NLP/
-COPY SILLA_Recommendation/ ./SILLA_Recommendation/
-COPY SILLA_Data_Science/ ./SILLA_Data_Science/
+# Copy core Python modules, database config, and backend
+COPY database/ ./database/
+COPY modules/ ./modules/
 COPY backend/ ./backend/
 
 # Copy compiled frontend from frontend-builder stage

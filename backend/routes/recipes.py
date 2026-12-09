@@ -8,7 +8,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from backend.schemas.schemas import RecipeListResponse, RecipeDetail, RecipeSummary
 from backend.services.db_service import list_recipes, get_recipe_detail
-from SILLA_Recommendation.api import calculate_recipe_cost
+from modules.recommendation.api import calculate_recipe_cost
 
 router = APIRouter()
 

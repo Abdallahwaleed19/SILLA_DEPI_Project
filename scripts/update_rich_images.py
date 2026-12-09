@@ -160,7 +160,7 @@ def run():
     counters = {k: 0 for k in pools}
     exact_counters = {}
 
-    conn = sqlite3.connect('SILLA_Data_Engineering/database/silla_staging.db')
+    conn = sqlite3.connect('modules/data_engineering/database/silla_staging.db')
     c = conn.cursor()
     c.execute('SELECT recipe_id, recipe_name_ar, recipe_name_en, category FROM recipes ORDER BY recipe_id')
     rows = c.fetchall()

@@ -6,7 +6,7 @@ Recipe Recommendations Route.
 
 from fastapi import APIRouter, HTTPException
 from backend.schemas.schemas import RecommendationRequest
-from SILLA_Recommendation.api import get_recommendations
+from modules.recommendation.api import get_recommendations
 from backend.services.db_service import get_recipe_detail
 
 router = APIRouter()
@@ -27,7 +27,7 @@ def recommend_recipes(payload: RecommendationRequest):
             return result
         elif payload.recipe_id:
             # Content-based recommendation via Data Science module
-            from SILLA_Data_Science.recommender import ContentRecommender
+            from modules.data_science.recommender import ContentRecommender
             recommender = ContentRecommender()
             similars = recommender.similar_recipes(payload.recipe_id, top_n=payload.top_k)
             

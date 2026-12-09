@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI):
     
     # Pre-warm NLP singleton model for zero-latency first search
     try:
-        from SILLA_NLP.api import SillaRecipeMatcher
+        from modules.nlp.api import SillaRecipeMatcher
         print("🧠 Pre-warming SILLA NLP hybrid retrieval engine...")
         matcher = SillaRecipeMatcher.get_instance(db_path=DB_PATH)
         # Warmup probe

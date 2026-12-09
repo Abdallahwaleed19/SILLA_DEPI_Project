@@ -10,8 +10,8 @@ import re
 from typing import Dict, Any, List
 from fastapi import APIRouter
 from backend.schemas.schemas import AssistantChatRequest, AssistantChatResponse, RecipeSummary
-from SILLA_NLP.api import match_recipe
-from SILLA_NLP.preprocessing.query_preprocessor import extract_servings_info
+from modules.nlp.api import match_recipe
+from modules.nlp.preprocessing.query_preprocessor import extract_servings_info
 from backend.services.db_service import get_recipe_detail
 
 router = APIRouter()

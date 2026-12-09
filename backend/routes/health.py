@@ -26,19 +26,19 @@ def health_check():
     ds_ready = False
 
     try:
-        import SILLA_NLP
+        import modules.nlp
         nlp_ready = True
     except Exception:
         nlp_ready = False
 
     try:
-        import SILLA_Recommendation
+        import modules.recommendation
         rec_ready = True
     except Exception:
         rec_ready = False
 
     try:
-        import SILLA_Data_Science
+        import modules.data_science
         ds_ready = True
     except Exception:
         ds_ready = False

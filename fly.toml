@@ -13,7 +13,7 @@ primary_region = "fra"
   ENVIRONMENT = "production"
   HOST = "0.0.0.0"
   PORT = "8000"
-  SILLA_DB_PATH = "SILLA_Data_Engineering/database/silla_staging.db"
+  SILLA_DB_PATH = "modules/data_engineering/database/silla_staging.db"
   FRONTEND_DIST_DIR = "/app/dist"
 
 [http_service]

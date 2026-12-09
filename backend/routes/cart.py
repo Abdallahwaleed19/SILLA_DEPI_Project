@@ -6,7 +6,7 @@ Smart Shopping Cart Generation and Store Price Comparison Routes.
 
 from fastapi import APIRouter, HTTPException
 from backend.schemas.schemas import CartGenerateRequest, CompareStoresRequest
-from SILLA_Recommendation.api import build_cart, compare_stores
+from modules.recommendation.api import build_cart, compare_stores
 
 router = APIRouter()
 
