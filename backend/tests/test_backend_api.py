@@ -97,7 +97,7 @@ def test_catalog_endpoints():
 
 
 def test_assistant_chat():
-    """Verify /api/assistant/chat recommends recipes with unified 4-serving quantities, steps, and clear notice."""
+    """Verify /api/assistant/chat recommends recipes with neat ingredients and steps without serving-count claims."""
     req = AssistantChatRequest(
         message="عايز أعمل كشري لـ 5 أشخاص",
         servings=4,
@@ -106,25 +106,23 @@ def test_assistant_chat():
     chat = chat_with_assistant(req)
     assert chat.reply
     assert len(chat.suggested_recipes) > 0
-    assert chat.extracted_entities["servings"] == 4
-    assert "4 أفراد" in chat.reply
-    assert "المكونات والكميات" in chat.reply
-    assert "طريقة التحضير" in chat.reply
-    assert "ملاحظة: طلبت الوصفة لـ 5 أفراد" in chat.reply
+    assert "المكونات والكميات:" in chat.reply
+    assert "طريقة التحضير:" in chat.reply
+    assert "**" not in chat.reply
+    assert "أفراد" not in chat.reply
 
 
 def test_e2e_serving_size_priority_and_cart_scaling():
-    """End-to-end test: Unified 4-serving MVP assistant flow + Smart Cart scaling."""
-    # 1. Verify all 6 MVP scenarios return correct recipe, 4-serving ingredients, steps, and no contradictions
+    """End-to-end test: Assistant returns clean recipe, ingredients, and steps without serving-count clutter + Cart scaling."""
     scenarios = [
-        ("عايز أعمل محشي", "R0009", None),
-        ("عايز أعمل محشي لستة أفراد", "R0009", 6),
-        ("عايز مكرونة بشاميل", "R0001", None),
-        ("عايز مكرونة بشاميل لعشرة أفراد", "R0001", 10),
-        ("عايز أعمل كفتة", "R0007", None),
-        ("How to make chicken curry?", "R0236", None),
+        ("عايز أعمل محشي", "R0009"),
+        ("عايز أعمل محشي لستة أفراد", "R0009"),
+        ("عايز مكرونة بشاميل", "R0001"),
+        ("عايز مكرونة بشاميل لعشرة أفراد", "R0001"),
+        ("عايز أعمل كفتة", "R0007"),
+        ("How to make chicken curry?", "R0236"),
     ]
-    for msg, exp_rid, mentioned_servings in scenarios:
+    for msg, exp_rid in scenarios:
         res = chat_with_assistant(AssistantChatRequest(
             message=msg,
             servings=4,
@@ -132,16 +130,12 @@ def test_e2e_serving_size_priority_and_cart_scaling():
         ))
         assert len(res.suggested_recipes) > 0, f"No recipe for '{msg}'"
         assert res.suggested_recipes[0].recipe_id == exp_rid, f"Expected {exp_rid} for '{msg}', got {res.suggested_recipes[0].recipe_id}"
-        assert res.extracted_entities["servings"] == 4
-        assert "4 أفراد" in res.reply
-        assert "المكونات والكميات" in res.reply
-        assert "طريقة التحضير" in res.reply
+        assert "المكونات والكميات:" in res.reply
+        assert "طريقة التحضير:" in res.reply
+        assert "**" not in res.reply
+        assert "أفراد" not in res.reply
         build_action = next(a for a in res.actions if a["type"] == "BUILD_CART")
         assert build_action["servings"] == 4
-        if mentioned_servings is not None:
-            assert res.extracted_entities["requested_servings"] == mentioned_servings
-            assert f"طلبت الوصفة لـ {mentioned_servings} أفراد" in res.reply
-            assert f"الكمية المحسوبة: **{mentioned_servings}" not in res.reply
 
     # 2. Smart Cart scales R0009 (base_servings=6) to 4 servings cleanly in one pass
     cart_4 = generate_cart(CartGenerateRequest(

@@ -108,22 +108,65 @@ export default function Cook() {
                 style={{ borderRadius: "50%", border: "2px solid var(--gold)" }}
               />
             )}
-            <div style={{ width: "100%" }}>
-              <p style={{ whiteSpace: "pre-line" }}>{m.text}</p>
+            <div
+              dir={/[\u0600-\u06FF]/.test(m.text || "") ? "rtl" : "ltr"}
+              style={{
+                width: "100%",
+                textAlign: /[\u0600-\u06FF]/.test(m.text || "") ? "right" : "left",
+                lineHeight: 1.75,
+              }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                {(m.text || "").split("\n").map((line, i) => {
+                  const trimmed = line.trim();
+                  if (!trimmed) {
+                    return <div key={i} style={{ height: "6px" }} />;
+                  }
+                  const isSectionHeader =
+                    trimmed === "المكونات والكميات:" || trimmed === "طريقة التحضير:";
+                  const isDishLine = trimmed.startsWith("🍽️");
+                  const isListLine = trimmed.startsWith("•") || /^\d+\./.test(trimmed);
 
-              {/* Extracted badges */}
-              {m.entities && (m.entities.servings || m.entities.budget_egp) && (
-                <div style={{ display: "flex", gap: "8px", marginTop: "8px", flexWrap: "wrap" }}>
-                  {m.entities.servings && (
-                    <span className="badge" style={{ background: "var(--sage)" }}>
-                      🍽️ {m.entities.servings} {lang === "ar" ? "أفراد" : "people"}
-                    </span>
-                  )}
-                  {m.entities.budget_egp && (
-                    <span className="badge" style={{ background: "var(--gold)" }}>
-                      💰 {m.entities.budget_egp} EGP
-                    </span>
-                  )}
+                  if (isSectionHeader) {
+                    return (
+                      <div
+                        key={i}
+                        style={{
+                          fontWeight: 700,
+                          color: "var(--green)",
+                          fontSize: "1rem",
+                          marginTop: "4px",
+                          marginBottom: "2px",
+                        }}
+                      >
+                        {trimmed}
+                      </div>
+                    );
+                  }
+                  if (isDishLine) {
+                    return (
+                      <div key={i} style={{ fontWeight: 700, fontSize: "1.05rem", marginTop: "2px" }}>
+                        {trimmed}
+                      </div>
+                    );
+                  }
+                  if (isListLine) {
+                    return (
+                      <div key={i} style={{ paddingInlineStart: "8px" }}>
+                        {trimmed}
+                      </div>
+                    );
+                  }
+                  return <div key={i}>{trimmed}</div>;
+                })}
+              </div>
+
+              {/* Extracted budget badge */}
+              {m.entities && m.entities.budget_egp && (
+                <div style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
+                  <span className="badge" style={{ background: "var(--gold)" }}>
+                    💰 {m.entities.budget_egp} EGP
+                  </span>
                 </div>
               )}
 

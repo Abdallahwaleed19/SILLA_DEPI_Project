@@ -44,6 +44,38 @@ def extract_budget(text: str) -> float:
     return 0.0
 
 
+_UNIT_AR_MAP = {
+    "g": "جم",
+    "gram": "جم",
+    "grams": "جم",
+    "kg": "كجم",
+    "ml": "مل",
+    "l": "لتر",
+    "liter": "لتر",
+    "piece": "حبة",
+    "pieces": "حبات",
+    "pcs": "حبات",
+    "tbsp": "ملعقة كبيرة",
+    "tsp": "ملعقة صغيرة",
+    "cup": "كوب",
+    "cups": "أكواب",
+    "clove": "فص",
+    "cloves": "فصوص",
+    "bunch": "حزمة",
+    "can": "علبة",
+    "pack": "عبوة",
+    "slice": "شريحة",
+    "slices": "شرائح",
+}
+
+
+def _format_qty(val: float) -> str:
+    rounded = round(float(val), 1)
+    if rounded == int(rounded):
+        return str(int(rounded))
+    return str(rounded)
+
+
 @router.post("/assistant/chat", response_model=AssistantChatResponse)
 def chat_with_assistant(payload: AssistantChatRequest):
     """
@@ -96,44 +128,38 @@ def chat_with_assistant(payload: AssistantChatRequest):
                     image_url=detail.get("image_url"),
                 ))
 
-        reply = (
-            f"يا هلا بيك في سيلا! 👩‍🍳 لقد اخترت لك وصفة شهية ومناسبة لطلبك:\n"
-            f"🍽️ **{top_recipe['recipe_name_ar']}** ({top_recipe['recipe_name_en']})\n"
-            f"👥 **عدد الأفراد: {servings} أفراد** (المقادير المعروضة تكفي 4 أفراد).\n"
-        )
-        if msg_servings is not None and msg_servings != DEFAULT_SERVINGS:
-            reply += (
-                f"ℹ️ ملاحظة: طلبت الوصفة لـ {msg_servings} أفراد، لكن المقادير الأساسية المعروضة "
-                f"في النسخة الحالية تكفي **4 أفراد** فقط. يمكنك الاعتماد على المقادير الأساسية أو تعديل الحصص من صفحة تفاصيل الوصفة.\n"
-            )
+        lines = [
+            "أهلاً بك في سيلا! 👩‍🍳 دي وصفتنا المقترحة لطلبك:",
+            f"🍽️ {top_recipe['recipe_name_ar']} ({top_recipe['recipe_name_en']})",
+        ]
         if budget > 0:
-            reply += f"💰 الميزانية المحددة: **{budget:.0f} جنيه**.\n"
+            lines.append(f"💰 الميزانية المحددة: {budget:.0f} جنيه")
 
         if top_detail:
-            base_s = float(top_detail.get("base_servings") or DEFAULT_SERVINGS)
-            scale = DEFAULT_SERVINGS / base_s if base_s > 0 else 1.0
-
             ingredients = top_detail.get("ingredients") or []
             if ingredients:
-                reply += "\n**المكونات والكميات (تكفي 4 أفراد):**\n"
+                lines.append("")
+                lines.append("المكونات والكميات:")
                 for ing in ingredients:
                     ing_name = ing.get("canonical_name_ar") or ing.get("original_name") or ""
                     raw_qty = float(ing.get("quantity") or 0)
-                    scaled_qty = round(raw_qty * scale, 1)
-                    qty_str = str(int(scaled_qty)) if scaled_qty == int(scaled_qty) else str(scaled_qty)
-                    unit = ing.get("unit") or ""
-                    reply += f"- {ing_name}: {qty_str} {unit}".strip() + "\n"
+                    qty_str = _format_qty(raw_qty)
+                    raw_unit = (ing.get("unit") or "").strip()
+                    unit_ar = _UNIT_AR_MAP.get(raw_unit.lower(), raw_unit)
+                    lines.append(f"• {ing_name}: {qty_str} {unit_ar}".strip())
 
             instructions = top_detail.get("instructions") or []
             if instructions:
-                reply += "\n**طريقة التحضير:**\n"
+                lines.append("")
+                lines.append("طريقة التحضير:")
                 for step_idx, step_text in enumerate(instructions, start=1):
-                    reply += f"{step_idx}. {step_text}\n"
+                    clean_step = str(step_text).strip()
+                    if clean_step:
+                        lines.append(f"{step_idx}. {clean_step}")
 
-        reply += (
-            "\nيمكنك الآن استعراض صفحة الوصفة، فحص النواقص بناءً على مخزونك (Pantry)، "
-            "أو التوجه فوراً إلى سلة المشتريات لحساب التكلفة ومقارنتها بين المتاجر!"
-        )
+        lines.append("")
+        lines.append("تقدر الآن إضافة الوصفة للسلة لمقارنة الأسعار بين المتاجر أو فتح صفحة الوصفة للتفاصيل الكاملة.")
+        reply = "\n".join(lines)
 
         actions.append({
             "type": "VIEW_RECIPE",
