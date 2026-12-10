@@ -70,7 +70,7 @@ export default function RecipeDetail() {
 
   const title = lang === "ar" ? r.recipe_name_ar || r.ar : r.recipe_name_en || r.en;
   const imageEntry = getRecipeImageEntry(id);
-  const imageSrc = imageEntry?.image || localR?.photo || null;
+  const imageSrc = imageEntry?.image || r.image_url || localR?.photo || null;
   const baseServings = r.base_servings || r.servings || 4;
   const prep = r.prep_time_min || r.prep || 15;
   const cook = r.cook_time_min || r.cook || 25;

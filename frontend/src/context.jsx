@@ -102,7 +102,7 @@ export function SillaProvider({ children }) {
             prep: r.prep_time_min,
             cook: r.cook_time_min,
             difficulty: r.difficulty || "Medium",
-            photo: getRecipeImageEntry(r.recipe_id)?.image || null,
+            photo: getRecipeImageEntry(r.recipe_id)?.image || r.image_url || null,
             emoji: "🍲",
             estimated_cost: r.estimated_cost_egp || 85,
             ing: {},
