@@ -1,8 +1,7 @@
 /**
- * silla/src/services/api.js
- * =========================
+ * frontend/src/services/api.js
+ * ============================
  * Centralized API service for communicating with SILLA FastAPI backend.
- * Provides resilient fallbacks and typed helper methods.
  */
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
@@ -48,11 +47,6 @@ export const api = {
 
   getRecipe: (recipeId) => request(`/recipes/${encodeURIComponent(recipeId)}`),
 
-  getRecipeCost: (recipeId, storeId = null) => {
-    const qs = storeId ? `?store_id=${encodeURIComponent(storeId)}` : "";
-    return request(`/recipes/${encodeURIComponent(recipeId)}/cost${qs}`);
-  },
-
   // NLP Semantic Search
   search: (query, topK = 6) =>
     request("/search", {
@@ -60,53 +54,122 @@ export const api = {
       body: JSON.stringify({ query, top_k: topK }),
     }),
 
-  // Smart Cart Generation
-  generateCart: ({ recipeIds, servings = 4, userPantry = {}, budgetEgp = null, storeId = null, optimizeBudget = true, enableSubstitutes = true }) =>
-    request("/cart/generate", {
-      method: "POST",
-      body: JSON.stringify({
-        recipe_ids: recipeIds,
-        servings,
-        user_pantry: userPantry,
-        budget_egp: budgetEgp,
-        store_id: storeId,
-        optimize_budget: optimizeBudget,
-        enable_substitutes: enableSubstitutes,
-      }),
-    }),
-
-  // Multi-Store Price Comparison
-  compareStores: ({ recipeIds, servings = 4, userPantry = {} }) =>
-    request("/cart/compare-stores", {
-      method: "POST",
-      body: JSON.stringify({
-        recipe_ids: recipeIds,
-        servings,
-        user_pantry: userPantry,
-      }),
-    }),
-
-  // Catalog Lookups
+  // Catalog Lookups (Ingredients)
   getIngredients: () => request("/ingredients"),
-  getStores: () => request("/stores"),
-  getProducts: (params = {}) => {
-    const qs = new URLSearchParams();
-    if (params.store_id) qs.append("store_id", params.store_id);
-    if (params.ingredient_id) qs.append("ingredient_id", params.ingredient_id);
-    if (params.limit) qs.append("limit", params.limit);
-    const query = qs.toString() ? `?${qs.toString()}` : "";
-    return request(`/products${query}`);
-  },
 
-  // SILLA AI Assistant
-  chatAssistant: ({ message, servings = null, servingsIsDefault = false, budgetEgp = null }) =>
+  // SILLA AI RAG Assistant
+  chatAssistant: ({ message, servings = null, budgetEgp = null, pantry = [] }) =>
     request("/assistant/chat", {
       method: "POST",
       body: JSON.stringify({
         message,
         servings,
-        servings_is_default: servingsIsDefault,
         budget_egp: budgetEgp,
+        pantry,
+      }),
+    }),
+
+  // Pantry Recipe Suggestions
+  getPantrySuggestions: ({ pantryItems = [], expiringItems = [], topK = 8 }) =>
+    request("/recipes/pantry-suggestions", {
+      method: "POST",
+      body: JSON.stringify({
+        pantry_items: pantryItems,
+        expiring_items: expiringItems,
+        top_k: topK,
+      }),
+    }),
+
+  // Smart Meal Planner
+  generateMealPlan: ({ days = 3, servings = 4, budgetEgp = null, diet = "all", mealType = "main", pantryItems = [], maxTimeMin = null }) =>
+    request("/meal-planner/generate", {
+      method: "POST",
+      body: JSON.stringify({
+        days,
+        servings,
+        budget_egp: budgetEgp,
+        diet,
+        meal_type: mealType,
+        pantry_items: pantryItems,
+        max_time_min: maxTimeMin,
+      }),
+    }),
+
+  replaceMeal: ({ currentRecipeIds, replaceRecipeId, servings = 4, diet = "all", mealType = "main" }) =>
+    request("/meal-planner/replace-meal", {
+      method: "POST",
+      body: JSON.stringify({
+        current_recipe_ids: currentRecipeIds,
+        replace_recipe_id: replaceRecipeId,
+        servings,
+        diet,
+        meal_type: mealType,
+      }),
+    }),
+
+  // Smart Meal Organizer (Replaces Price Comparison)
+  discoverFromPantry: ({ pantryItems = [], householdSize = 4, diet = "all", maxTimeMin = null, topK = 12 }) =>
+    request("/meal-organizer/discover", {
+      method: "POST",
+      body: JSON.stringify({
+        pantry_items: pantryItems,
+        household_size: householdSize,
+        diet,
+        max_time_min: maxTimeMin,
+        top_k: topK,
+      }),
+    }),
+
+  generateWeeklySchedule: ({
+    pantryItems = [],
+    days = 7,
+    householdSize = 4,
+    diet = "all",
+    maxTimeMin = null,
+    allowMultiDay = true,
+    seedOffset = 0,
+    excludeRecipeIds = [],
+  }) =>
+    request("/meal-organizer/weekly-schedule", {
+      method: "POST",
+      body: JSON.stringify({
+        pantry_items: pantryItems,
+        days,
+        household_size: householdSize,
+        diet,
+        max_time_min: maxTimeMin,
+        allow_multi_day: allowMultiDay,
+        seed_offset: seedOffset,
+        exclude_recipe_ids: excludeRecipeIds,
+      }),
+    }),
+
+  consumeMealFromPantry: ({ recipeId, portionsCooked = 4, pantryItems = [] }) =>
+    request("/meal-organizer/consume", {
+      method: "POST",
+      body: JSON.stringify({
+        recipe_id: recipeId,
+        portions_cooked: portionsCooked,
+        pantry_items: pantryItems,
+      }),
+    }),
+
+  // Smart Kitchen & Prep Hub
+  searchCanonicalIngredients: ({ q = "", limit = 25 } = {}) => {
+    const qs = new URLSearchParams();
+    if (q) qs.append("q", q);
+    if (limit) qs.append("limit", limit);
+    return request(`/kitchen-hub/ingredients?${qs.toString()}`);
+  },
+
+  buildKitchenPlan: ({ recipeIds = [], servings = {}, userPantry = {}, substituted = {} }) =>
+    request("/kitchen-hub/plan", {
+      method: "POST",
+      body: JSON.stringify({
+        recipe_ids: recipeIds,
+        servings,
+        user_pantry: userPantry,
+        substituted,
       }),
     }),
 };

@@ -29,6 +29,8 @@ from backend.config import (
     DB_PATH
 )
 
+from backend.middleware.security import SecurityHeadersMiddleware
+from backend.services.db_migrations import ensure_extended_schema
 from backend.routes import (
     health,
     recipes,
@@ -36,7 +38,10 @@ from backend.routes import (
     cart,
     recommendations,
     catalog,
-    assistant
+    assistant,
+    meal_planner,
+    meal_organizer,
+    kitchen_hub,
 )
 
 
@@ -45,6 +50,7 @@ async def lifespan(app: FastAPI):
     """Startup and shutdown lifecycle manager."""
     print(f"🚀 SILLA Backend starting in '{ENVIRONMENT}' mode...")
     print(f"📁 Database path: {DB_PATH}")
+    ensure_extended_schema(DB_PATH)
     
     # Pre-warm NLP singleton model for zero-latency first search
     try:
@@ -69,7 +75,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# CORS Middleware
+# Security & CORS Middleware
+app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS if CORS_ORIGINS else ["*"],
@@ -86,6 +93,9 @@ app.include_router(cart.router, prefix="/api", tags=["Smart Cart"])
 app.include_router(recommendations.router, prefix="/api", tags=["Recommendations"])
 app.include_router(catalog.router, prefix="/api", tags=["Catalog"])
 app.include_router(assistant.router, prefix="/api", tags=["Assistant"])
+app.include_router(meal_planner.router, prefix="/api", tags=["Meal Planner"])
+app.include_router(meal_organizer.router, prefix="/api", tags=["Smart Meal Organizer"])
+app.include_router(kitchen_hub.router, prefix="/api", tags=["Smart Kitchen Hub"])
 
 
 # Serve React Frontend in Production (Single Container deployment)

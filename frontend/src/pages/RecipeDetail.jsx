@@ -1,18 +1,45 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronLeft, Plus, Minus, ShoppingCart, Check, Clock, Users, Flame, Utensils } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Minus, ShoppingCart, Check, Clock, Users, Flame, Utensils, Play, Pause, RotateCcw, Sparkles } from "lucide-react";
 import { useSilla } from "../context";
 import { P, RECIPES } from "../data";
-import { getRecipeImageEntry } from "../recipeImages";
 import api from "../services/api";
-import RecipeImage from "../components/RecipeImage";
+import RecipeCover from "../components/RecipeCover";
+import FlavorDNA from "../components/FlavorDNA";
+import IngredientConstellation from "../components/IngredientConstellation";
+import { getRecipeTheme } from "../utils/recipeThemes";
+import { findSimilarFlavorRecipes } from "../utils/flavorDNA";
 
 export default function RecipeDetail() {
   const { id } = useParams();
-  const { name, defServ, setDefServ, pantry, addRecipe, setServ, plan, lang } = useSilla();
+  const { name, defServ, pantry, addRecipe, setServ, plan, lang, liveRecipes } = useSilla();
 
   const [dbRecipe, setDbRecipe] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [activeStep, setActiveStep] = useState(0);
+  const [checkedIngs, setCheckedIngs] = useState({});
+  const [timerSec, setTimerSec] = useState(600);
+  const [timerRunning, setTimerRunning] = useState(false);
+
+  useEffect(() => {
+    if (!timerRunning) return;
+    const idInt = setInterval(() => {
+      setTimerSec((s) => {
+        if (s <= 1) {
+          setTimerRunning(false);
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(idInt);
+  }, [timerRunning]);
+
+  const formatTimer = (sec) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  };
 
   // Fallback local recipe
   const localR = RECIPES.find((x) => x.id === id);
@@ -40,6 +67,12 @@ export default function RecipeDetail() {
   }, [id]);
 
   const r = dbRecipe || localR;
+  const theme = useMemo(() => getRecipeTheme(r), [r]);
+  const catalog = useMemo(() => (liveRecipes.length > 0 ? liveRecipes : RECIPES), [liveRecipes]);
+  const similarFlavors = useMemo(
+    () => (r ? findSimilarFlavorRecipes(r, catalog, 4) : []),
+    [r, catalog]
+  );
 
   if (!r && !loading) {
     return (
@@ -69,8 +102,6 @@ export default function RecipeDetail() {
   const added = plan.some((x) => x.id === id);
 
   const title = lang === "ar" ? r.recipe_name_ar || r.ar : r.recipe_name_en || r.en;
-  const imageEntry = getRecipeImageEntry(id);
-  const imageSrc = imageEntry?.image || r.image_url || localR?.photo || null;
   const baseServings = r.base_servings || r.servings || 4;
   const prep = r.prep_time_min || r.prep || 15;
   const cook = r.cook_time_min || r.cook || 25;
@@ -120,34 +151,13 @@ export default function RecipeDetail() {
         {lang === "ar" ? "العودة لكتاب الوصفات" : "Back to Recipe Book"}
       </Link>
 
-      <div style={{ display: "flex", gap: "2rem", alignItems: "flex-start", flexWrap: "wrap" }}>
-        <figure className="recipe-figure">
-          <RecipeImage
-            src={imageSrc}
-            alt={title}
-            emoji={imageEntry?.fallbackEmoji || r.emoji}
-            recipeId={id}
-            reason={imageEntry?.reason}
-            className="recipe-detail-image"
-            fallbackClassName="recipe-detail-image-fallback"
-            loading="eager"
-          />
-          {imageEntry?.status === "verified" ? (
-            <figcaption className="recipe-photo-credit">
-              Photo by {imageEntry.attribution} ·{" "}
-              <a href={imageEntry.sourceUrl} target="_blank" rel="noreferrer">source</a>
-              {" · "}
-              {imageEntry.licenseUrl ? (
-                <a href={imageEntry.licenseUrl} target="_blank" rel="noreferrer">{imageEntry.license}</a>
-              ) : imageEntry.license}
-            </figcaption>
-          ) : (
-            <figcaption className="recipe-photo-credit">{imageEntry?.reason || "No verified photo is available yet."}</figcaption>
-          )}
-        </figure>
+      <div className="detail-hero-grid">
+        <div className="detail-hero-cover-wrap">
+          <RecipeCover recipe={r} lang={lang} density="hero" showArrow={false} />
+        </div>
         <div style={{ flex: 1, minWidth: "280px" }}>
           <h1 className="h1" style={{ margin: "0 0 0.5rem" }}>
-            {r.emoji || "🍲"} {title}
+            {title}
           </h1>
 
           <p className="muted" style={{ margin: "0 0 1rem", fontSize: "1rem" }}>
@@ -217,12 +227,7 @@ export default function RecipeDetail() {
             <div className="stepper">
               <button
                 aria-label="Fewer servings"
-                onClick={() => {
-                  const next = Math.max(1, n - 1);
-                  setN(next);
-                  setDefServ(next, true);
-                  if (added) setServ(id, next);
-                }}
+                onClick={() => setN(Math.max(1, n - 1))}
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
               >
                 <Minus size={14} />
@@ -230,12 +235,7 @@ export default function RecipeDetail() {
               <b style={{ fontSize: "1.1rem" }}>{n}</b>
               <button
                 aria-label="More servings"
-                onClick={() => {
-                  const next = n + 1;
-                  setN(next);
-                  setDefServ(next, true);
-                  if (added) setServ(id, next);
-                }}
+                onClick={() => setN(n + 1)}
                 style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
               >
                 <Plus size={14} />
@@ -245,21 +245,38 @@ export default function RecipeDetail() {
         </div>
       </div>
 
-      {/* Ingredients & Instructions */}
+      {/* SILLA Flavor DNA & Ingredient Constellation */}
+      <div className="flavor-identity-grid">
+        <FlavorDNA recipe={r} lang={lang} variant="full" />
+        <IngredientConstellation
+          ingredients={ingredientsList}
+          lang={lang}
+          accentColor={theme.palette.accent}
+        />
+      </div>
+
+      {/* Ingredients & Interactive Cooking Mode */}
       <div className="cols" style={{ marginTop: "2rem" }}>
         <div className="note">
           <h2>{lang === "ar" ? `المقادير الدقيقة (${ingredientsList.length})` : `Ingredients (${ingredientsList.length})`}</h2>
           <ul className="list">
             {ingredientsList.map((item, idx) => (
-              <li key={idx} style={{ padding: "0.5rem 0" }}>
-                <span>
-                  <b>{item.name}</b>{" "}
-                  {item.isAtHome && (
-                    <small className="ok" style={{ display: "inline-flex", alignItems: "center", gap: "2px", marginInlineStart: "6px" }}>
-                      <Check size={12} /> {lang === "ar" ? "متوفر في مطبخك" : "at home"}
-                    </small>
-                  )}
-                </span>
+              <li key={idx} style={{ padding: "0.5rem 0", opacity: checkedIngs[idx] ? 0.5 : 1 }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(checkedIngs[idx])}
+                    onChange={() => setCheckedIngs((c) => ({ ...c, [idx]: !c[idx] }))}
+                  />
+                  <span style={{ textDecoration: checkedIngs[idx] ? "line-through" : "none" }}>
+                    <b>{item.name}</b>{" "}
+                    {item.isAtHome && (
+                      <small className="ok" style={{ display: "inline-flex", alignItems: "center", gap: "2px", marginInlineStart: "6px" }}>
+                        <Check size={12} /> {lang === "ar" ? "متوفر في مطبخك" : "at home"}
+                      </small>
+                    )}
+                  </span>
+                </label>
                 <span style={{ fontWeight: 600 }}>
                   {item.quantity} {item.unit}
                 </span>
@@ -269,14 +286,54 @@ export default function RecipeDetail() {
         </div>
 
         <div className="note">
-          <h2>{lang === "ar" ? "خطوات التحضير والطهي" : "Preparation & Cooking Steps"}</h2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+            <h2 style={{ margin: 0 }}>{lang === "ar" ? "وضع الطبخ التفاعلي" : "Interactive Cooking Mode"}</h2>
+            <span className="badge" style={{ background: "var(--sage)" }}>
+              {activeStep + 1} / {instructionsList.length}
+            </span>
+          </div>
+
+          {/* Local Kitchen Timer (no backend calls) */}
+          <div className="cooking-timer-bar">
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontWeight: 700 }}>
+              <Clock size={16} color="var(--green)" /> {formatTimer(timerSec)}
+            </span>
+            <button type="button" className="btn sm" onClick={() => setTimerRunning((r) => !r)}>
+              {timerRunning ? <Pause size={13} /> : <Play size={13} />}
+            </button>
+            <button type="button" className="btn sm ghost" onClick={() => { setTimerRunning(false); setTimerSec(cook * 60); }}>
+              <RotateCcw size={13} />
+            </button>
+          </div>
+
           <ol className="steps">
             {instructionsList.map((s, idx) => (
-              <li key={idx} style={{ lineHeight: 1.7, marginBottom: "0.8rem" }}>
+              <li
+                key={idx}
+                onClick={() => setActiveStep(idx)}
+                style={{
+                  lineHeight: 1.7,
+                  marginBottom: "0.7rem",
+                  padding: "8px 10px",
+                  borderRadius: "10px",
+                  cursor: "pointer",
+                  background: idx === activeStep ? "var(--blue)" : "transparent",
+                  fontWeight: idx === activeStep ? 700 : 400,
+                }}
+              >
                 {s}
               </li>
             ))}
           </ol>
+
+          <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
+            <button type="button" className="btn sm ghost" disabled={activeStep === 0} onClick={() => setActiveStep((s) => Math.max(0, s - 1))}>
+              <ChevronLeft size={14} /> {lang === "ar" ? "السابق" : "Prev"}
+            </button>
+            <button type="button" className="btn sm" disabled={activeStep >= instructionsList.length - 1} onClick={() => setActiveStep((s) => Math.min(instructionsList.length - 1, s + 1))}>
+              {lang === "ar" ? "الخطوة التالية" : "Next Step"} <ChevronRight size={14} />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -290,23 +347,69 @@ export default function RecipeDetail() {
           <ShoppingCart size={18} />
           {added
             ? lang === "ar"
-              ? "تحديث المقادير في سلة السوبرماركت"
-              : "Update items in grocery cart"
+              ? "تحديث المقادير في منظم الوجبات"
+              : "Update in Meal Organizer"
             : lang === "ar"
-            ? "حساب تكلفة شراء المقادير في السوبرماركت"
-            : "Calculate grocery cart cost"}
+            ? "أضف لمنظم الوجبات الأسبوعي"
+            : "Add to Meal Organizer"}
         </button>
 
         {added && (
           <Link
-            to="/cart"
+            to="/organizer"
             className="btn ghost"
             style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
           >
-            {lang === "ar" ? "مقارنة الأسعار بين المتاجر في السلة →" : "Compare store prices in cart →"}
+            {lang === "ar" ? "افتح منظم الوجبات الأسبوعي →" : "Open Smart Meal Organizer →"}
           </Link>
         )}
       </div>
+
+      {/* Discover Similar Flavors */}
+      {similarFlavors.length > 0 && (
+        <div className="similar-flavors-section">
+          <div className="similar-flavors-head">
+            <h2 style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
+              <Sparkles size={21} color="var(--gold)" />
+              {lang === "ar" ? "اكتشف وصفات بنكهات مشابهة" : "Discover Similar Flavors"}
+            </h2>
+            <span className="muted" style={{ fontSize: "0.9rem" }}>
+              {lang === "ar"
+                ? "وصفات من مطابخ مختلفة تتشارك نفس البصمة الذوقية"
+                : "Dishes across cuisines sharing this Flavor DNA"}
+            </span>
+          </div>
+
+          <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(245px, 1fr))" }}>
+            {similarFlavors.map((item) => {
+              const simR = item.recipe;
+              const simId = simR.recipe_id || simR.id;
+              const reason =
+                item.sharedDims.length > 0
+                  ? item.sharedDims.map((d) => (lang === "ar" ? d.ar : d.en)).join(" & ")
+                  : lang === "ar"
+                  ? "ملف نكهة متقارب"
+                  : "Similar flavor profile";
+              return (
+                <Link
+                  key={simId}
+                  to={`/recipe/${simId}`}
+                  className="card editorial-recipe-link similar-flavor-card"
+                  style={{ padding: "12px", display: "flex", flexDirection: "column", gap: "10px" }}
+                >
+                  <RecipeCover recipe={simR} lang={lang} density="compact" />
+                  <div className="similar-flavor-meta">
+                    <span className="similar-reason-pill">{reason}</span>
+                    <span className="similar-match-score">
+                      {item.similarity}% {lang === "ar" ? "تطابق" : "match"}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -20,9 +20,11 @@ export default function Home() {
     },
     {
       icon: <ShoppingBag size={28} strokeWidth={2} color="var(--green)" />,
-      h: lang === "ar" ? "قارن أسعار المكونات" : "Smart grocery cart",
-      p: lang === "ar" ? "اعرف أوفر سوبرماركت تشتري منه النواقص بميزانيتك." : "Compare ingredient prices across 8 Egyptian supermarkets.",
-      to: "/cart",
+      h: lang === "ar" ? "منظم الوجبات الأسبوعي" : "Smart Meal Organizer",
+      p: lang === "ar"
+        ? "نظّم جدول طبخك للأسبوع كله حسب المتاح في مطبخك مع توزيع الوجبات وتقليل الهدر."
+        : "Organize your weekly cooking schedule from your Pantry with multi-day meal batching and waste reduction.",
+      to: "/organizer",
     },
   ];
 
