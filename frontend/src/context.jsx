@@ -59,9 +59,29 @@ export function SillaProvider({ children }) {
 
   // Backend integration state
   const [liveRecipes, setLiveRecipes] = useState([]);
+  const [liveIngredients, setLiveIngredients] = useState([]);
   const [liveStores, setLiveStores] = useState([]);
+  const [pantryMeta, setPantryMeta] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("silla_pantry_meta_v1") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const [backendReady, setBackendReady] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+
+  const setPantryItemMeta = (id, meta) => {
+    setPantryMeta((prev) => {
+      const next = { ...prev, [id]: { ...(prev[id] || {}), ...meta } };
+      try {
+        localStorage.setItem("silla_pantry_meta_v1", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -72,10 +92,10 @@ export function SillaProvider({ children }) {
   useEffect(() => {
     async function initCatalog() {
       try {
-        const [healthRes, recipesRes, storesRes] = await Promise.allSettled([
+        const [healthRes, recipesRes, ingsRes] = await Promise.allSettled([
           api.getHealth(),
           api.getRecipes({ limit: 400 }),
-          api.getStores(),
+          api.getIngredients(),
         ]);
 
         if (healthRes.status === "fulfilled") {
@@ -110,8 +130,8 @@ export function SillaProvider({ children }) {
           setLiveRecipes(formatted);
         }
 
-        if (storesRes.status === "fulfilled" && Array.isArray(storesRes.value)) {
-          setLiveStores(storesRes.value.map((s) => ({ store_id: s.store_id, store_name: s.store_name })));
+        if (ingsRes.status === "fulfilled" && Array.isArray(ingsRes.value)) {
+          setLiveIngredients(ingsRes.value);
         }
       } catch (err) {
         console.warn("Backend connection notice (using fallback local dataset):", err);
@@ -306,6 +326,9 @@ export function SillaProvider({ children }) {
         setPacks,
         estimate,
         liveRecipes,
+        liveIngredients,
+        pantryMeta,
+        setPantryItemMeta,
         backendReady,
         activeStoreList,
       }}
