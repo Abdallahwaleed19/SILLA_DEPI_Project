@@ -141,8 +141,8 @@ export default function Recipes() {
     const tokens = rawTokens.filter((t) => !SEARCH_STOP_WORDS.has(t));
     const activeTokens = tokens.length > 0 ? tokens : rawTokens;
 
-    const scored = [];
-    let totalAcrossAllCats = 0;
+    const strictMatches = [];
+    const fallbackMatches = [];
 
     for (const r of catalog) {
       const rEn = r.en || r.recipe_name_en || "";
@@ -153,58 +153,65 @@ export default function Recipes() {
       const normMeta = normalizeSearchText(`${rCat} ${rCuisine}`);
       const hay = `${normTitle} ${normMeta}`;
 
-      let score = 0;
       if (!normQ) {
-        score = 1;
-      } else {
-        if (normTitle.includes(normQ)) score += 100;
-        if (normTitle.startsWith(normQ)) score += 40;
-
-        if (activeTokens.length > 0) {
-          let matchedCount = 0;
-          for (const tok of activeTokens) {
-            const variants = expandTokenVariants(tok);
-            if (variants.some((v) => hay.includes(v))) {
-              matchedCount += 1;
-              if (variants.some((v) => normTitle.includes(v))) {
-                score += 25;
-              } else {
-                score += 10;
-              }
-            }
-          }
-          // Boost full multi-word match
-          if (matchedCount === activeTokens.length) score += 35;
-          // Require all tokens if multiple meaningful tokens and no NLP hit
-          const hasNlp = nlpMatches && nlpMatches[r.id];
-          if (matchedCount === 0 && !hasNlp) continue;
-          if (activeTokens.length >= 2 && matchedCount < Math.ceil(activeTokens.length * 0.5) && !hasNlp) continue;
-        }
-
-        if (nlpMatches && nlpMatches[r.id]) {
-          score += 60 + nlpMatches[r.id].score * 50 + nlpMatches[r.id].rankBonus;
-        }
-
-        // Core recipes R0001-R0016 slight relevance priority
-        const numId = parseInt(String(r.id || "").replace(/\D/g, ""), 10);
-        if (numId >= 1 && numId <= 16 && score > 0) score += 8;
+        strictMatches.push({ recipe: r, score: 1, rCat });
+        continue;
       }
 
-      if (score <= 0) continue;
-      totalAcrossAllCats += 1;
+      let titleMatchedCount = 0;
+      let hayMatchedCount = 0;
+      let score = 0;
 
-      const categoryMatch = cat === "All" || rCat.toLowerCase().includes(cat.toLowerCase());
-      if (categoryMatch) {
-        scored.push({ recipe: r, score });
+      if (normTitle.includes(normQ)) score += 120;
+      if (normTitle.startsWith(normQ)) score += 40;
+
+      for (const tok of activeTokens) {
+        const variants = expandTokenVariants(tok);
+        if (variants.some((v) => normTitle.includes(v))) {
+          titleMatchedCount += 1;
+          hayMatchedCount += 1;
+          score += 30;
+        } else if (variants.some((v) => hay.includes(v))) {
+          hayMatchedCount += 1;
+          score += 10;
+        }
+      }
+
+      const numId = parseInt(String(r.id || "").replace(/\D/g, ""), 10);
+      const coreBonus = numId >= 1 && numId <= 16 ? 8 : 0;
+
+      const isStrictTitleMatch =
+        normTitle.includes(normQ) ||
+        (activeTokens.length > 0 && titleMatchedCount === activeTokens.length);
+
+      if (isStrictTitleMatch) {
+        strictMatches.push({ recipe: r, score: score + 50 + coreBonus, rCat });
+        continue;
+      }
+
+      const hasNlp = nlpMatches && nlpMatches[r.id];
+      if (hasNlp) {
+        score += 60 + nlpMatches[r.id].score * 50 + nlpMatches[r.id].rankBonus;
+      }
+
+      if (hayMatchedCount > 0 || hasNlp) {
+        fallbackMatches.push({ recipe: r, score: score + coreBonus, rCat });
       }
     }
 
+    // If strict title matches exist (e.g. "ورق عنب"), show ONLY those exact dishes!
+    const pool = strictMatches.length > 0 ? strictMatches : fallbackMatches;
+    const totalAcrossAllCats = pool.length;
+    const filtered = pool.filter(
+      (item) => cat === "All" || item.rCat.toLowerCase().includes(cat.toLowerCase())
+    );
+
     if (normQ) {
-      scored.sort((a, b) => b.score - a.score);
+      filtered.sort((a, b) => b.score - a.score);
     }
 
     return {
-      list: scored.map((s) => s.recipe),
+      list: filtered.map((s) => s.recipe),
       allCatMatchesCount: totalAcrossAllCats,
     };
   }, [catalog, cat, q, nlpMatches]);
