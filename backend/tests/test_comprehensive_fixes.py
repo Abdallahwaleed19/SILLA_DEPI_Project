@@ -20,6 +20,7 @@ from backend.routes.meal_organizer import (
     generate_weekly_schedule,
 )
 from backend.routes.meal_planner import MealPlanRequest, generate_meal_plan
+from backend.routes.recipe_remix import RemixSuggestRequest, remix_suggest_recipes
 from backend.schemas.schemas import AssistantChatRequest
 
 
@@ -163,3 +164,22 @@ def test_meal_organizer_insufficient_inventory():
     )
     assert sched["insufficient_inventory"] is True
     assert len(sched["weekly_missing_ingredients"]) > 0
+
+
+def test_recipe_remix_add_and_remove_ingredients():
+    # Base dish: R0001 (Macaroni Bechamel) -> add chicken/rice or remove beef
+    base = remix_suggest_recipes(RemixSuggestRequest(base_recipe_id="R0001", servings=6))
+    assert base["base_recipe"]["servings"] == 6
+    assert len(base["base_ingredients"]) > 0
+    assert len(base["suggestions"]) > 0
+
+    # Remove Ground Beef (ING0067) -> suggested recipes must NOT contain ING0067
+    no_beef = remix_suggest_recipes(
+        RemixSuggestRequest(
+            base_recipe_id="R0001",
+            removed_ingredient_ids=["ING0067"],
+            servings=4,
+        )
+    )
+    assert len(no_beef["suggestions"]) > 0
+    assert all(s["recipe_id"] != "R0001" for s in no_beef["suggestions"])

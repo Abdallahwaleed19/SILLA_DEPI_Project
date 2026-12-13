@@ -40,7 +40,7 @@ from backend.routes import (
     catalog,
     assistant,
     meal_planner,
-    meal_organizer,
+    recipe_remix,
     kitchen_hub,
 )
 
@@ -94,7 +94,7 @@ app.include_router(recommendations.router, prefix="/api", tags=["Recommendations
 app.include_router(catalog.router, prefix="/api", tags=["Catalog"])
 app.include_router(assistant.router, prefix="/api", tags=["Assistant"])
 app.include_router(meal_planner.router, prefix="/api", tags=["Meal Planner"])
-app.include_router(meal_organizer.router, prefix="/api", tags=["Smart Meal Organizer"])
+app.include_router(recipe_remix.router, prefix="/api", tags=["Recipe Remix"])
 app.include_router(kitchen_hub.router, prefix="/api", tags=["Smart Kitchen Hub"])
 
 

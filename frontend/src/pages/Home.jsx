@@ -20,11 +20,11 @@ export default function Home() {
     },
     {
       icon: <ShoppingBag size={28} strokeWidth={2} color="var(--green)" />,
-      h: lang === "ar" ? "منظم الوجبات الأسبوعي" : "Smart Meal Organizer",
+      h: lang === "ar" ? "تعديل الوصفات بالمكونات" : "Recipe Remix & Explorer",
       p: lang === "ar"
-        ? "نظّم جدول طبخك للأسبوع كله حسب المتاح في مطبخك مع توزيع الوجبات وتقليل الهدر."
-        : "Organize your weekly cooking schedule from your Pantry with multi-day meal batching and waste reduction.",
-      to: "/organizer",
+        ? "اختر أي أكلة، زوّد مكون أو شيل مكون، وهنقترحلك أكلات تانية تناسب تعديلاتك."
+        : "Pick any dish, add or remove ingredients, and discover matching alternative recipes instantly.",
+      to: "/remix",
     },
   ];
 

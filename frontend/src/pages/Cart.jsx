@@ -1,3 +1,3 @@
-import MealOrganizer from "./MealOrganizer";
+import RecipeRemix from "./RecipeRemix";
 
-export default MealOrganizer;
+export default RecipeRemix;

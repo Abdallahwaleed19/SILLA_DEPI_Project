@@ -154,6 +154,19 @@ export const api = {
       }),
     }),
 
+  // Recipe Remix & Ingredient Customizer
+  remixSuggest: ({ baseRecipeId, addedIngredientIds = [], removedIngredientIds = [], servings = 4, topK = 8 }) =>
+    request("/recipes/remix-suggest", {
+      method: "POST",
+      body: JSON.stringify({
+        base_recipe_id: baseRecipeId,
+        added_ingredient_ids: addedIngredientIds,
+        removed_ingredient_ids: removedIngredientIds,
+        servings,
+        top_k: topK,
+      }),
+    }),
+
   // Smart Kitchen & Prep Hub
   searchCanonicalIngredients: ({ q = "", limit = 25 } = {}) => {
     const qs = new URLSearchParams();

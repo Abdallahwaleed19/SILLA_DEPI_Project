@@ -356,11 +356,11 @@ export default function RecipeDetail() {
 
         {added && (
           <Link
-            to="/organizer"
+            to="/remix"
             className="btn ghost"
             style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
           >
-            {lang === "ar" ? "افتح منظم الوجبات الأسبوعي →" : "Open Smart Meal Organizer →"}
+            {lang === "ar" ? "عدّل المكونات واقترح أكلات بديلة →" : "Remix Ingredients & Alternatives →"}
           </Link>
         )}
       </div>

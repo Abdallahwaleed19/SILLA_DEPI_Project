@@ -7,7 +7,7 @@ import RecipeDetail from "./pages/RecipeDetail";
 import Cook from "./pages/Cook";
 import Pantry from "./pages/Pantry";
 import Cart from "./pages/Cart";
-import MealOrganizer from "./pages/MealOrganizer";
+import RecipeRemix from "./pages/RecipeRemix";
 import MealPlanner from "./pages/MealPlanner";
 import SplashScreen from "./components/SplashScreen";
 import SillaLogo from "./components/SillaLogo";
@@ -73,9 +73,9 @@ export default function App() {
             <Archive size={17} strokeWidth={2.1} />
             <span>{lang === "ar" ? "مخزوني" : "My Pantry"}</span>
           </NavLink>
-          <NavLink to="/organizer" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
+          <NavLink to="/remix" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
             <ShoppingCart size={17} strokeWidth={2.1} />
-            <span>{lang === "ar" ? "منظم الوجبات" : "Meal Organizer"}</span>
+            <span>{lang === "ar" ? "تعديل الوصفات" : "Recipe Remix"}</span>
           </NavLink>
         </nav>
 
@@ -89,9 +89,9 @@ export default function App() {
             {lang === "en" ? "عربي" : "EN"}
           </button>
           <Link
-            to="/organizer"
+            to="/remix"
             className="cart-link"
-            aria-label={`Meal Organizer, ${badgeCount} items`}
+            aria-label={`Recipe Remix, ${badgeCount} items`}
             onClick={() => setMenuOpen(false)}
           >
             <ShoppingCart size={22} strokeWidth={2.1} color="var(--green)" />
@@ -107,8 +107,8 @@ export default function App() {
           <Route path="/planner" element={<MealPlanner />} />
           <Route path="/cook" element={<Cook />} />
           <Route path="/pantry" element={<Pantry />} />
-          <Route path="/organizer" element={<MealOrganizer />} />
-          <Route path="/cart" element={<MealOrganizer />} />
+          <Route path="/remix" element={<RecipeRemix />} />
+          <Route path="/cart" element={<RecipeRemix />} />
         </Routes>
       </main>
     </>
