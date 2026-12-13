@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { Search, BookOpen, Sparkles, X } from "lucide-react";
+import { Search, Clock, Users, Flame, BookOpen, Sparkles, ArrowUpRight, X } from "lucide-react";
 import { useSilla } from "../context";
 import { RECIPES } from "../data";
-import RecipeCover from "../components/RecipeCover";
+import { getRecipeImageEntry } from "../recipeImages";
+import RecipeImage from "../components/RecipeImage";
 import api from "../services/api";
 
 const CATEGORIES = [
@@ -325,18 +326,73 @@ export default function Recipes() {
         })}
       </div>
 
-      {/* SILLA Flavor Identity Editorial Covers */}
-      <div className="cards" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(275px, 1fr))" }}>
-        {list.map((r, idx) => (
-          <Link
-            key={r.id}
-            to={`/recipe/${r.id}`}
-            className="card recipe editorial-recipe-link"
-            style={{ padding: 0, animationDelay: `${Math.min(idx, 12) * 35}ms` }}
-          >
-            <RecipeCover recipe={r} lang={lang} density="card" />
-          </Link>
-        ))}
+      {/* Full-Bleed Background Dish Cards */}
+      <div className="cards recipe-grid">
+        {list.map((r, idx) => {
+          const title = lang === "ar" ? r.ar || r.recipe_name_ar : r.en || r.recipe_name_en;
+          const prep = r.prep || 15;
+          const cook = r.cook || 25;
+          const totalTime = prep + cook;
+          const servings = r.servings || 4;
+          const imageEntry = getRecipeImageEntry(r.id);
+          const imgSrc = imageEntry?.image || r.photo || null;
+
+          return (
+            <Link
+              key={r.id}
+              to={`/recipe/${r.id}`}
+              className="card recipe dish-bg-card"
+              style={{ animationDelay: `${Math.min(idx, 12) * 40}ms` }}
+            >
+              {/* Background Dish Photo */}
+              <RecipeImage
+                src={imgSrc}
+                alt={title}
+                emoji={imageEntry?.fallbackEmoji || r.emoji}
+                recipeId={r.id}
+                reason={imageEntry?.reason}
+                className="dish-bg-img"
+                fallbackClassName="dish-bg-fallback"
+              />
+              <div className="dish-bg-overlay" />
+
+              {/* Top Badges */}
+              <div className="dish-card-top">
+                <span className="dish-cat-pill">
+                  {r.cat || r.category || "Classics"}
+                </span>
+                <span className="dish-diff-pill">
+                  <Flame size={12} />
+                  {difficultyLabel(r.difficulty)}
+                </span>
+              </div>
+
+              {/* Bottom Dish Content over Gradient */}
+              <div className="dish-card-bottom">
+                <h3 className="dish-card-title">{title}</h3>
+
+                <div className="dish-card-meta">
+                  <span className="dish-meta-chip">
+                    <Clock size={13} />
+                    {lang === "ar" ? `تتعمل في ${totalTime} د` : `${totalTime} mins`}
+                  </span>
+                  <span className="dish-meta-chip">
+                    <Users size={13} />
+                    {lang === "ar" ? `${servings} أفراد` : `${servings} srv`}
+                  </span>
+                  <span className="dish-arrow-btn" aria-hidden="true">
+                    <ArrowUpRight size={15} />
+                  </span>
+                </div>
+                <span className="recipe-image-credit">
+                  {imageEntry?.status === "verified"
+                    ? `${imageEntry.attribution} · ${imageEntry.license}`
+                    : lang === "ar" ? "الصورة لم يتم التحقق منها بعد" : "Photo not verified yet"}
+                </span>
+              </div>
+            </Link>
+          );
+        })}
 
         {!list.length && (
           <div className="muted" style={{ gridColumn: "1 / -1", textAlign: "center", padding: "3.5rem 1rem" }}>
