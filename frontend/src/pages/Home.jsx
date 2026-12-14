@@ -20,9 +20,11 @@ export default function Home() {
     },
     {
       icon: <ShoppingBag size={28} strokeWidth={2} color="var(--green)" />,
-      h: lang === "ar" ? "قارن أسعار المكونات" : "Smart grocery cart",
-      p: lang === "ar" ? "اعرف أوفر سوبرماركت تشتري منه النواقص بميزانيتك." : "Compare ingredient prices across 8 Egyptian supermarkets.",
-      to: "/cart",
+      h: lang === "ar" ? "تعديل الوصفات بالمكونات" : "Recipe Remix & Explorer",
+      p: lang === "ar"
+        ? "اختر أي أكلة، زوّد مكون أو شيل مكون، وهنقترحلك أكلات تانية تناسب تعديلاتك."
+        : "Pick any dish, add or remove ingredients, and discover matching alternative recipes instantly.",
+      to: "/remix",
     },
   ];
 

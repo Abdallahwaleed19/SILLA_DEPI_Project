@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { P, RECIPES, STORES, UI } from "./data";
-import { getRecipeImageEntry } from "./recipeImages";
 import api from "./services/api";
 
 const Ctx = createContext();
@@ -47,15 +46,8 @@ function pick(pid, need, store, saver) {
 export function SillaProvider({ children }) {
   const [lang, setLang] = useState("en");
   const [query, setQuery] = useState("");
-  const [defServ, setDefServState] = useState(4);
-  const [servingsIsCustom, setServingsIsCustom] = useState(false);
+  const [defServ, setDefServ] = useState(4);
   const [budget, setBudget] = useState(300);
-
-  const setDefServ = (val, isCustom = true) => {
-    const next = Math.max(1, Number(val) || 4);
-    setDefServState(next);
-    setServingsIsCustom(Boolean(isCustom));
-  };
   const [diet, setDiet] = useState("all");
   const [plan, setPlan] = useState([]);
   const [pantry, setPantry] = useState({ salt: 700 });
@@ -67,9 +59,29 @@ export function SillaProvider({ children }) {
 
   // Backend integration state
   const [liveRecipes, setLiveRecipes] = useState([]);
+  const [liveIngredients, setLiveIngredients] = useState([]);
   const [liveStores, setLiveStores] = useState([]);
+  const [pantryMeta, setPantryMeta] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("silla_pantry_meta_v1") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const [backendReady, setBackendReady] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
+
+  const setPantryItemMeta = (id, meta) => {
+    setPantryMeta((prev) => {
+      const next = { ...prev, [id]: { ...(prev[id] || {}), ...meta } };
+      try {
+        localStorage.setItem("silla_pantry_meta_v1", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -80,10 +92,10 @@ export function SillaProvider({ children }) {
   useEffect(() => {
     async function initCatalog() {
       try {
-        const [healthRes, recipesRes, storesRes] = await Promise.allSettled([
+        const [healthRes, recipesRes, ingsRes] = await Promise.allSettled([
           api.getHealth(),
           api.getRecipes({ limit: 400 }),
-          api.getStores(),
+          api.getIngredients(),
         ]);
 
         if (healthRes.status === "fulfilled") {
@@ -94,16 +106,23 @@ export function SillaProvider({ children }) {
           // Format DB recipes to match UI structure
           const formatted = recipesRes.value.recipes.map((r) => ({
             id: r.recipe_id,
+            recipe_id: r.recipe_id,
             en: r.recipe_name_en,
             ar: r.recipe_name_ar,
+            recipe_name_en: r.recipe_name_en,
+            recipe_name_ar: r.recipe_name_ar,
+            description: r.description,
+            description_ar: r.description_ar,
             cat: r.category || "Classics",
+            category: r.category || "Classics",
             cuisine: r.cuisine || "Egyptian",
             servings: r.base_servings || 4,
+            base_servings: r.base_servings || 4,
             prep: r.prep_time_min,
             cook: r.cook_time_min,
+            prep_time_min: r.prep_time_min,
+            cook_time_min: r.cook_time_min,
             difficulty: r.difficulty || "Medium",
-            photo: getRecipeImageEntry(r.recipe_id)?.image || r.image_url || null,
-            emoji: "🍲",
             estimated_cost: r.estimated_cost_egp || 85,
             ing: {},
             steps: [],
@@ -111,8 +130,8 @@ export function SillaProvider({ children }) {
           setLiveRecipes(formatted);
         }
 
-        if (storesRes.status === "fulfilled" && Array.isArray(storesRes.value)) {
-          setLiveStores(storesRes.value.map((s) => s.store_name));
+        if (ingsRes.status === "fulfilled" && Array.isArray(ingsRes.value)) {
+          setLiveIngredients(ingsRes.value);
         }
       } catch (err) {
         console.warn("Backend connection notice (using fallback local dataset):", err);
@@ -126,7 +145,10 @@ export function SillaProvider({ children }) {
 
   // Hybrid Search: Calls SILLA NLP hybrid retrieval engine if online, otherwise local fuzzy
   const search = async (q) => {
-    const bd = norm(q).match(/(?:budget|under|ميزانيه)\D{0,12}(\d+)/) || norm(q).match(/(\d+)\s*(?:egp|جنيه)/);
+    const text = norm(q).replace(/\b(one|two|three|four|five|six|seven|eight)\b/g, (w) => NUM[w]);
+    const sv = text.match(/(\d+)\s*(?:people|persons?|serving|servings|اشخاص|افراد)/) || text.match(/for\s*(\d+)/) || text.match(/ل\s*(\d+)/);
+    if (sv) setDefServ(Math.max(1, +sv[1]));
+    const bd = text.match(/(?:budget|under|ميزانيه)\D{0,12}(\d+)/) || text.match(/(\d+)\s*(?:egp|جنيه)/);
     if (bd) setBudget(Math.max(0, +bd[1]));
 
     setIsSearching(true);
@@ -140,10 +162,9 @@ export function SillaProvider({ children }) {
           cat: m.category || "Main",
           cuisine: m.cuisine || "Egyptian",
           emoji: "🍲",
-          photo: getRecipeImageEntry(m.recipe_id)?.image || null,
+          photo: m.image_url,
           score: m.similarity_score,
           servings: defServ,
-          base_servings: m.base_servings,
           ing: {},
         }));
         setResults(mapped);
@@ -187,18 +208,7 @@ export function SillaProvider({ children }) {
     setPacks({});
   };
 
-  const addRecipe = (id, customServings = null) => {
-    const targetServ = Math.max(1, Number(customServings ?? defServ) || 4);
-    setPlan((p) => {
-      const exists = p.some((x) => x.id === id);
-      if (exists) {
-        return customServings != null
-          ? p.map((x) => (x.id === id ? { ...x, servings: targetServ } : x))
-          : p;
-      }
-      return [...p, { id, servings: targetServ }];
-    });
-  };
+  const addRecipe = (id) => setPlan((p) => (p.some((x) => x.id === id) ? p : [...p, { id, servings: defServ }]));
   const setServ = (id, n) => {
     setPlan((p) => p.map((x) => (x.id === id ? { ...x, servings: Math.max(1, n) } : x)));
     setPacks({});
@@ -253,10 +263,12 @@ export function SillaProvider({ children }) {
   const cart = useMemo(() => build(store), [needs, pantry, removed, store, saver, packs]);
   const total = sum(cart);
 
-  const activeStoreList = liveStores.length ? liveStores : STORES;
+  const activeStoreList = liveStores.length
+    ? liveStores
+    : STORES.map((s, i) => ({ store_id: `STR00${i + 1}`, store_name: s }));
   const compare = useMemo(
     () =>
-      [...activeStoreList, "mix"].map((s) => {
+      [...activeStoreList.map((x) => x.store_name), "mix"].map((s) => {
         const ls = build(s);
         return {
           s,
@@ -289,7 +301,6 @@ export function SillaProvider({ children }) {
         isSearching,
         defServ,
         setDefServ,
-        servingsIsCustom,
         budget,
         setBudget,
         diet,
@@ -315,6 +326,9 @@ export function SillaProvider({ children }) {
         setPacks,
         estimate,
         liveRecipes,
+        liveIngredients,
+        pantryMeta,
+        setPantryItemMeta,
         backendReady,
         activeStoreList,
       }}

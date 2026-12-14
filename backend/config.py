@@ -39,3 +39,17 @@ if EXTRA_CORS:
 # Frontend build path (for single-container production serving)
 DEFAULT_FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
 FRONTEND_DIST_DIR = Path(os.getenv("FRONTEND_DIST_DIR", str(DEFAULT_FRONTEND_DIST)))
+
+# Price Intelligence Freshness Thresholds (configurable via env)
+FRESHNESS_LIVE_HOURS = int(os.getenv("SILLA_FRESHNESS_LIVE_HOURS", "6"))
+FRESHNESS_RECENT_DAYS = int(os.getenv("SILLA_FRESHNESS_RECENT_DAYS", "14"))
+FRESHNESS_AGING_DAYS = int(os.getenv("SILLA_FRESHNESS_AGING_DAYS", "45"))
+FRESHNESS_STALE_DAYS = int(os.getenv("SILLA_FRESHNESS_STALE_DAYS", "90"))
+
+# Provider reliability & security settings
+PROVIDER_TIMEOUT_SEC = float(os.getenv("SILLA_PROVIDER_TIMEOUT_SEC", "5.0"))
+PROVIDER_MAX_RETRIES = int(os.getenv("SILLA_PROVIDER_MAX_RETRIES", "2"))
+PROVIDER_CIRCUIT_FAILURES = int(os.getenv("SILLA_PROVIDER_CIRCUIT_FAILURES", "3"))
+PROVIDER_CIRCUIT_COOLDOWN_SEC = int(os.getenv("SILLA_PROVIDER_CIRCUIT_COOLDOWN_SEC", "60"))
+ADMIN_API_TOKEN = os.getenv("SILLA_ADMIN_TOKEN", "")
+RATE_LIMIT_PER_MINUTE = int(os.getenv("SILLA_RATE_LIMIT_PER_MINUTE", "120"))

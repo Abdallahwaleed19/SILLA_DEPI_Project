@@ -1,74 +1,85 @@
 import { useState } from "react";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
-import { Home as HomeIcon, BookOpen, ShoppingCart, UtensilsCrossed, Archive, Globe, Menu, X } from "lucide-react";
+import { Home as HomeIcon, BookOpen, ShoppingCart, UtensilsCrossed, Archive, Globe, Calendar, Menu, X } from "lucide-react";
 import Home from "./pages/Home";
 import Recipes from "./pages/Recipes";
 import RecipeDetail from "./pages/RecipeDetail";
 import Cook from "./pages/Cook";
 import Pantry from "./pages/Pantry";
 import Cart from "./pages/Cart";
+import RecipeRemix from "./pages/RecipeRemix";
+import MealPlanner from "./pages/MealPlanner";
 import SplashScreen from "./components/SplashScreen";
+import SillaLogo from "./components/SillaLogo";
 import { useSilla } from "./context";
 
 export default function App() {
-  const { cart, lang, setLang, backendReady } = useSilla();
+  const { cart, plan, lang, setLang } = useSilla();
   const [showSplash, setShowSplash] = useState(true);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const badgeCount = Math.max(cart.length, plan.length);
 
   return (
     <>
       {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
 
-      {/* Ambient Animated Background Shapes */}
       <div className="bg-shapes" aria-hidden="true">
         <span className="bg-blob blob-1" />
         <span className="bg-blob blob-2" />
+        <span className="bg-blob blob-3" />
+        <span className="bg-ring ring-1" />
+        <span className="bg-ring ring-2" />
+        <span className="bg-dot dot-1" />
+        <span className="bg-dot dot-2" />
+        <span className="bg-dot dot-3" />
       </div>
 
-      <header className={`nav${mobileNavOpen ? " nav-open" : ""}`}>
-        <Link to="/" className="logo" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <img
-            src="/images/silla-logo.jpg"
-            alt="SILLA"
-            className="nav-brand-logo"
-          />
-          <span>SILLA</span>
-          {backendReady && (
-            <span className="live-pill">
-              <span className="live-dot" />
-              LIVE
-            </span>
-          )}
-        </Link>
-        <nav id="primary-navigation" aria-label="Main">
-          <NavLink to="/" end className="nav-pill-link" onClick={() => setMobileNavOpen(false)}>
+      <header className="nav">
+        <div className="nav-brand-group">
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            aria-label="Toggle navigation menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            {menuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
+          <Link to="/" className="logo" onClick={() => setMenuOpen(false)}>
+            <SillaLogo size={38} className="nav-digital-logo" />
+            <span className="logo-wordmark">SILLA</span>
+          </Link>
+        </div>
+
+        <nav aria-label="Main" className={menuOpen ? "open" : ""}>
+          <NavLink to="/" end className="nav-pill-link" onClick={() => setMenuOpen(false)}>
             <HomeIcon size={17} strokeWidth={2.2} />
             <span>{lang === "ar" ? "الرئيسية" : "Home"}</span>
           </NavLink>
-          <NavLink to="/recipes" className="nav-pill-link" onClick={() => setMobileNavOpen(false)}>
+          <NavLink to="/recipes" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
             <BookOpen size={17} strokeWidth={2.1} />
             <span>{lang === "ar" ? "الأكلات" : "Recipes"}</span>
           </NavLink>
-          <NavLink to="/cook" className="nav-pill-link" onClick={() => setMobileNavOpen(false)}>
+          <NavLink to="/planner" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
+            <Calendar size={17} strokeWidth={2.1} />
+            <span>{lang === "ar" ? "خطة الوجبات" : "Planner"}</span>
+          </NavLink>
+          <NavLink to="/cook" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
             <UtensilsCrossed size={17} strokeWidth={2.1} />
             <span>{lang === "ar" ? "المساعد الذكي" : "Let's Cook"}</span>
           </NavLink>
-          <NavLink to="/pantry" className="nav-pill-link" onClick={() => setMobileNavOpen(false)}>
+          <NavLink to="/pantry" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
             <Archive size={17} strokeWidth={2.1} />
             <span>{lang === "ar" ? "مخزوني" : "My Pantry"}</span>
           </NavLink>
+          <NavLink to="/remix" className="nav-pill-link" onClick={() => setMenuOpen(false)}>
+            <ShoppingCart size={17} strokeWidth={2.1} />
+            <span>{lang === "ar" ? "تعديل الوصفات" : "Recipe Remix"}</span>
+          </NavLink>
         </nav>
+
         <div className="nav-right">
-          <button
-            type="button"
-            className="nav-toggle"
-            aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
-            aria-expanded={mobileNavOpen}
-            aria-controls="primary-navigation"
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            {mobileNavOpen ? <X size={21} /> : <Menu size={21} />}
-          </button>
           <button
             className="lang"
             onClick={() => setLang(lang === "en" ? "ar" : "en")}
@@ -78,14 +89,13 @@ export default function App() {
             {lang === "en" ? "عربي" : "EN"}
           </button>
           <Link
-            to="/cart"
+            to="/remix"
             className="cart-link"
-            aria-label={`Cart, ${cart.length} items`}
-            style={{ display: "inline-flex", alignItems: "center" }}
-            onClick={() => setMobileNavOpen(false)}
+            aria-label={`Recipe Remix, ${badgeCount} items`}
+            onClick={() => setMenuOpen(false)}
           >
             <ShoppingCart size={22} strokeWidth={2.1} color="var(--green)" />
-            <span className="count">{cart.length}</span>
+            <span className="count">{badgeCount}</span>
           </Link>
         </div>
       </header>
@@ -94,9 +104,11 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/recipes" element={<Recipes />} />
           <Route path="/recipe/:id" element={<RecipeDetail />} />
+          <Route path="/planner" element={<MealPlanner />} />
           <Route path="/cook" element={<Cook />} />
           <Route path="/pantry" element={<Pantry />} />
-          <Route path="/cart" element={<Cart />} />
+          <Route path="/remix" element={<RecipeRemix />} />
+          <Route path="/cart" element={<RecipeRemix />} />
         </Routes>
       </main>
     </>
