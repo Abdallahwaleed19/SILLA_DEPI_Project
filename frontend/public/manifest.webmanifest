@@ -1,0 +1,24 @@
+{
+  "name": "SILLA — Smart Culinary & Kitchen Platform",
+  "short_name": "SILLA",
+  "description": "Smart Egyptian food discovery, AI kitchen assistant, meal planning, and recipe remixing.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f3eb",
+  "theme_color": "#133828",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
